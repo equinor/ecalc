@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from uuid import uuid4
 
 import pytest
@@ -10,6 +11,11 @@ from libecalc.process.stream_distribution.common_stream_distribution import (
     HasExcessRate,
     Overflow,
 )
+from libecalc.process.stream_distribution.priorities_stream_distribution import (
+    HasValidity,
+    PrioritiesStreamDistribution,
+)
+from libecalc.process.stream_distribution.stream_distribution import StreamDistribution
 
 
 class Item(HasExcessRate):
@@ -19,6 +25,27 @@ class Item(HasExcessRate):
 
     def get_excess_rate(self, inlet_stream: FluidStream) -> float:
         return max(0.0, inlet_stream.standard_rate_sm3_per_day - self._capacity)
+
+
+MAXIMUM_VALID_RATE = 100.0
+
+
+class ValidUpToMaximumRate(HasValidity):
+    def is_valid(self, inlet_stream: FluidStream) -> bool:
+        return inlet_stream.standard_rate_sm3_per_day <= MAXIMUM_VALID_RATE
+
+
+class FixedStreams(StreamDistribution):
+    """A stub setting with a fixed, pre-built set of streams, one per item."""
+
+    def __init__(self, streams: list[FluidStream]):
+        self._streams = streams
+
+    def get_number_of_streams(self) -> int:
+        return len(self._streams)
+
+    def get_streams(self) -> list[FluidStream]:
+        return self._streams
 
 
 class TestCommonStreamDistribution:
@@ -119,3 +146,117 @@ class TestCommonStreamDistribution:
             )
 
         assert str(exc_info.value) == snapshot("Overflow can not be cyclic")
+
+    def test_get_active_item_ids_excludes_zero_fraction_without_overflow(self, stream_factory, fluid_service):
+        inlet_stream = stream_factory(standard_rate_m3_per_day=100)
+        items = [Item(capacity=100), Item(capacity=100)]
+        stream_distribution = CommonStreamDistribution(
+            inlet_stream=inlet_stream,
+            items={item.id: item for item in items},
+            rate_fractions=[1.0, 0.0],
+            overflows=[],
+            fluid_service=fluid_service,
+        )
+
+        assert stream_distribution.get_active_item_ids() == {items[0].id}
+
+    def test_get_active_item_ids_includes_zero_fraction_overflow_recipient(self, stream_factory, fluid_service):
+        inlet_stream = stream_factory(standard_rate_m3_per_day=100)
+        items = [Item(capacity=45), Item(capacity=100)]
+        stream_distribution = CommonStreamDistribution(
+            inlet_stream=inlet_stream,
+            items={item.id: item for item in items},
+            rate_fractions=[0.5, 0.0],
+            overflows=[Overflow(from_id=items[0].id, to_id=items[1].id)],
+            fluid_service=fluid_service,
+        )
+
+        # items[1] has a zero rate fraction, but still receives the overflow items[0] could not handle.
+        assert stream_distribution.get_active_item_ids() == {items[0].id, items[1].id}
+
+    def test_get_active_item_ids_excludes_overflow_recipient_when_nothing_overflows(
+        self, stream_factory, fluid_service
+    ):
+        inlet_stream = stream_factory(standard_rate_m3_per_day=100)
+        items = [Item(capacity=100), Item(capacity=100)]
+        stream_distribution = CommonStreamDistribution(
+            inlet_stream=inlet_stream,
+            items={item.id: item for item in items},
+            rate_fractions=[1.0, 0.0],
+            overflows=[Overflow(from_id=items[0].id, to_id=items[1].id)],
+            fluid_service=fluid_service,
+        )
+
+        # items[0] has capacity for the whole feed, so nothing actually overflows to items[1].
+        assert stream_distribution.get_active_item_ids() == {items[0].id}
+
+    def test_get_active_item_ids_excludes_source_that_overflows_away_everything(self, stream_factory, fluid_service):
+        inlet_stream = stream_factory(standard_rate_m3_per_day=100)
+        items = [Item(capacity=0), Item(capacity=100)]
+        stream_distribution = CommonStreamDistribution(
+            inlet_stream=inlet_stream,
+            items={item.id: item for item in items},
+            rate_fractions=[1.0, 0.0],
+            overflows=[Overflow(from_id=items[0].id, to_id=items[1].id)],
+            fluid_service=fluid_service,
+        )
+
+        # items[0] has a nonzero rate fraction, but zero capacity: all of it overflows to items[1].
+        assert stream_distribution.get_active_item_ids() == {items[1].id}
+
+    def test_get_active_item_ids_is_empty_when_total_feed_is_zero(self, stream_factory, fluid_service):
+        inlet_stream = stream_factory(standard_rate_m3_per_day=0)
+        items = [Item(capacity=100), Item(capacity=100)]
+        stream_distribution = CommonStreamDistribution(
+            inlet_stream=inlet_stream,
+            items={item.id: item for item in items},
+            rate_fractions=[1.0, 0.0],
+            overflows=[],
+            fluid_service=fluid_service,
+        )
+
+        # items[0] has a nonzero rate fraction, but there is nothing to feed it this period.
+        assert stream_distribution.get_active_item_ids() == set()
+
+
+class TestPrioritiesStreamDistribution:
+    @staticmethod
+    def _setting(rates: Sequence[float], stream_factory) -> FixedStreams:
+        return FixedStreams([stream_factory(standard_rate_m3_per_day=rate) for rate in rates])
+
+    def test_select_picks_the_first_valid_setting(self, stream_factory):
+        items = [ValidUpToMaximumRate(), ValidUpToMaximumRate()]
+        too_high = self._setting([150.0, 150.0], stream_factory)
+        first_valid = self._setting([50.0, 50.0], stream_factory)
+        also_valid = self._setting([10.0, 10.0], stream_factory)
+        stream_distribution = PrioritiesStreamDistribution(
+            stream_distributions=[too_high, first_valid, also_valid], items=items
+        )
+
+        index, streams = stream_distribution.select()
+
+        assert index == 1
+        assert [stream.standard_rate_sm3_per_day for stream in streams] == [50.0, 50.0]
+
+    def test_select_falls_back_to_the_last_setting_when_none_is_valid(self, stream_factory):
+        items = [ValidUpToMaximumRate(), ValidUpToMaximumRate()]
+        too_high_a = self._setting([150.0, 150.0], stream_factory)
+        too_high_b = self._setting([200.0, 200.0], stream_factory)
+        last = self._setting([300.0, 300.0], stream_factory)
+        stream_distribution = PrioritiesStreamDistribution(
+            stream_distributions=[too_high_a, too_high_b, last], items=items
+        )
+
+        index, streams = stream_distribution.select()
+
+        assert index == 2
+        assert [stream.standard_rate_sm3_per_day for stream in streams] == [300.0, 300.0]
+
+    def test_get_streams_matches_select(self, stream_factory):
+        items = [ValidUpToMaximumRate(), ValidUpToMaximumRate()]
+        first_valid = self._setting([50.0, 50.0], stream_factory)
+        stream_distribution = PrioritiesStreamDistribution(stream_distributions=[first_valid], items=items)
+
+        _, selected_streams = stream_distribution.select()
+
+        assert stream_distribution.get_streams() == selected_streams

@@ -43,6 +43,7 @@ class CommonStreamDistribution(StreamDistribution, Generic[T]):
         self._overflows = overflows
         self._inlet_stream = inlet_stream
         self._fluid_service = fluid_service
+        self._adjusted: dict[T, float] | None = None
         self._overflow_graph: nx.DiGraph[T] = nx.DiGraph()
         for item_id in self._items.keys():
             self._overflow_graph.add_node(item_id)
@@ -71,8 +72,7 @@ class CommonStreamDistribution(StreamDistribution, Generic[T]):
         for item_id in self._get_sorted_items():
             rate = self._rates[item_id]
             overflow = self._get_overflow_out(item_id)
-            overflow_rate = sum(overflow_map[item_id])
-            current_rate = rate + overflow_rate
+            current_rate = rate + sum(overflow_map[item_id])
             if overflow is not None:
                 item = self._items[item_id]
                 stream = self._fluid_service.create_stream_from_standard_rate(
@@ -89,8 +89,14 @@ class CommonStreamDistribution(StreamDistribution, Generic[T]):
                 adjusted_rates[item_id] = current_rate
         return adjusted_rates
 
+    def _get_adjusted(self) -> dict[T, float]:
+        # Cached: probes each item's feasibility solver, needed by both get_streams() and get_active_item_ids().
+        if self._adjusted is None:
+            self._adjusted = self._adjust_for_overflow()
+        return self._adjusted
+
     def get_streams(self) -> list[FluidStream]:
-        rates = self._adjust_for_overflow()
+        rates = self._get_adjusted()
         streams = {
             item_id: self._fluid_service.create_stream_from_standard_rate(
                 fluid_model=self._inlet_stream.fluid_model,
@@ -101,3 +107,8 @@ class CommonStreamDistribution(StreamDistribution, Generic[T]):
             for item_id, rate in rates.items()
         }
         return [streams[item_id] for item_id in self._items]
+
+    def get_active_item_ids(self) -> set[T]:
+        """Item ids with a nonzero final rate under this setting, after overflow adjustment."""
+        rates = self._get_adjusted()
+        return {item_id for item_id in self._items if rates[item_id] > 0.0}
