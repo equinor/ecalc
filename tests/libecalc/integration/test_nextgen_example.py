@@ -6,7 +6,9 @@ from libecalc.ecalc_model.process.pump.pump_simulation_evaluation import evaluat
 from libecalc.fixtures import YamlCase
 from libecalc.fixtures.case_utils import YamlCaseLoader
 from libecalc.fixtures.cases.nextgen.reference_model import MODEL_FILE_NAME, export_reference_model
+from libecalc.fixtures.cases.nextgen.reference_model.model import PUMP_NAMES
 from libecalc.presentation.yaml.domain.energy import TimeSeriesCompressorSampled
+from libecalc.presentation.yaml.domain.energy.pump import TimeSeriesProcessPump
 
 
 @pytest.fixture
@@ -63,3 +65,13 @@ def test_nextgen_example_sampled_compressors_give_mechanical_power(nextgen_model
     ]
     for compressor in sampled_compressors:
         assert all(compressor.get_mechanical_power(period).value > 0 for period in periods)
+
+
+def test_nextgen_example_drives_each_pump(nextgen_model):
+    _, _, consumers, _ = nextgen_model.get_energy_network()
+
+    pump_ids = {pump.get_id() for pump in nextgen_model.get_pumps()}
+    pumps = [consumer for consumer in consumers if isinstance(consumer, TimeSeriesProcessPump)]
+
+    assert sorted(pump.get_name() for pump in pumps) == sorted(PUMP_NAMES)
+    assert {pump.pump_equipment_id for pump in pumps} == pump_ids

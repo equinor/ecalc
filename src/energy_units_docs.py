@@ -37,7 +37,7 @@ ENERGY_UNIT_CATEGORY_DETAILS: dict[str, tuple[str, str, list[str]]] = {
         [
             "`COMPRESSOR_SAMPLED` accepts mechanical energy and refers to a compressor. Its `FILE` has a "
             "`MECHANICAL_POWER` column.",
-            "`DRIVE_TRAIN` accepts mechanical energy and refers to a shaft.",
+            "`DRIVE_TRAIN` accepts mechanical energy and refers to a shaft, which holds compressors or a pump.",
         ],
     ),
 }

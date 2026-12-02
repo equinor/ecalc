@@ -31,6 +31,7 @@ from libecalc.presentation.yaml.yaml_types.models.yaml_compressor_chart import (
 from libecalc.presentation.yaml.yaml_types.pump.yaml_liquid_stream import YamlLiquidInletStream
 from libecalc.presentation.yaml.yaml_types.pump.yaml_pump_model import YamlPumpModel
 from libecalc.presentation.yaml.yaml_types.pump.yaml_pump_simulation import YamlPumpPressureControl
+from libecalc.presentation.yaml.yaml_types.yaml_shaft import YamlShaft
 from libecalc.presentation.yaml.yaml_types.yaml_variable import YamlSingleVariable
 from libecalc.testing.energy_builders import YamlFileBuilder
 from libecalc.testing.process_builders import YamlDefinitionsBuilder, YamlTimelineBuilder, YamlTimelineEventBuilder
@@ -44,6 +45,7 @@ from libecalc.testing.pump_builders import (
     YamlPumpModelBuilder,
     YamlPumpPipelineBuilder,
     YamlPumpSimulationBuilder,
+    shafts_for_pumps,
 )
 from libecalc.testing.yaml_builder import YamlAssetBuilder
 
@@ -137,6 +139,7 @@ def _model_data() -> dict:
                 YamlPumpBuilder().with_name(PUMP_B).with_alias("Pump B").validate(),
             ]
         )
+        .with_shafts(shafts_for_pumps(line_a, line_b))
         .with_pump_pipelines([line_a, line_b])
         .with_pump_simulations([simulation])
         .validate()
@@ -284,15 +287,6 @@ def _invalid(model_data: dict, model_factory) -> str:
     return "\n".join(error.message for error in exc_info.value.errors())
 
 
-def test_rejects_unknown_pump(model_factory):
-    model_data = _model_data()
-    model_data["PUMPS"] = [_dump(YamlPumpBuilder().with_name(PUMP_A).validate())]
-
-    assert f"Pump '{PUMP_B}' in pump pipeline '{LINE_B}' is not defined in PUMPS." in _invalid(
-        model_data, model_factory
-    )
-
-
 def test_rejects_unknown_target(model_factory):
     model_data = _model_data()
     model_data["PUMP_SIMULATIONS"][0]["TARGETS"] = [LINE_A, "unknown_line"]
@@ -312,6 +306,7 @@ def test_rejects_constraint_for_other_than_target(model_factory):
 def _two_pump_model_data(constraints: list[dict]) -> dict:
     model_data = _model_data()
     model_data["PUMPS"].append(_dump(YamlPumpBuilder().with_name(PUMP_C).validate()))
+    model_data["SHAFTS"].append(_dump(YamlShaft(name=f"{PUMP_C}_shaft", pumps=[PUMP_C])))
     model_data["PUMP_PIPELINES"][0] = _dump(
         YamlPumpPipelineBuilder()
         .with_name(LINE_A)
@@ -445,7 +440,7 @@ def test_rejects_unknown_pump_model(model_factory):
 
 def test_validate_nextgen_includes_pump_simulations(model_factory):
     model_data = _model_data()
-    model_data["PUMPS"] = [_dump(YamlPumpBuilder().with_name(PUMP_A).validate())]
+    model_data["PUMP_SIMULATIONS"][0]["STREAM_DISTRIBUTION"]["SETTINGS"] = [{"RATE_FRACTIONS": [1]}]
 
-    with pytest.raises(ModelValidationException, match="is not defined in PUMPS"):
+    with pytest.raises(ModelValidationException, match="Specify one stream per pump pipeline"):
         model_factory(model_data).validate_nextgen()

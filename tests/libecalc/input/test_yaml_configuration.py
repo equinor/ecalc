@@ -7,6 +7,7 @@ from libecalc.presentation.yaml.model import YamlModel
 from libecalc.presentation.yaml.model_validation_exception import ModelValidationException
 from libecalc.presentation.yaml.yaml_models.pyyaml_yaml_model import PyYamlYamlModel
 from libecalc.presentation.yaml.yaml_types.pump.yaml_pump_model import YamlPumpModel
+from libecalc.presentation.yaml.yaml_types.yaml_shaft import YamlShaft
 from libecalc.testing.energy_builders import YamlFileBuilder
 from libecalc.testing.process_builders import YamlDefinitionsBuilder
 from libecalc.testing.pump_builders import (
@@ -115,6 +116,7 @@ Validation error
                 .validate()
             )
             .with_pumps([YamlPumpBuilder().with_name("pump").validate()])
+            .with_shafts([YamlShaft(name="shaft", pumps=["pump"])])
             .with_pump_pipelines(
                 [
                     YamlPumpPipelineBuilder()

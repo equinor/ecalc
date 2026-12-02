@@ -780,18 +780,20 @@ def _compressor_equipment_ids_for_pipelines(references: dict) -> dict:
 def energy_network_mapper_factory():
     """
     Factory fixture that returns an EnergyNetworkMapper.
-    Call with shafts (name to ShaftEquipment) to give drive trains their compressors. Default is no shafts.
+    Call with shafts (name to ShaftEquipment) to give drive trains their compressors or pump. Default is no shafts.
     """
 
     def _create(
         shafts: dict | None = None,
         compressor_equipment_ids: dict | None = None,
+        pump_equipment_ids: dict | None = None,
         definitions=None,
         timeline_event_service=None,
     ):
         return EnergyNetworkMapper(
             shafts=shafts or {},
             compressor_equipment_ids=compressor_equipment_ids or {},
+            pump_equipment_ids=pump_equipment_ids or {},
             definitions=definitions,
             timeline_event_service=timeline_event_service or TimelineEventService(timeline_events=[]),
         )

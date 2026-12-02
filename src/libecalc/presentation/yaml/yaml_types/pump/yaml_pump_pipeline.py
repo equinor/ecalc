@@ -47,3 +47,8 @@ class YamlPumpPipeline(YamlBase):
         list[YamlPumpPipelineUnit],
         Field(title="PROCESS_UNITS", description="The process units in flow order, each given by its TYPE."),
     ]
+
+    @property
+    def pumps(self) -> list[PumpReference]:
+        """The pumps placed in this pipeline, in flow order."""
+        return [unit.pump for unit in self.process_units if isinstance(unit, YamlPumpProcessUnit)]

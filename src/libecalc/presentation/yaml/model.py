@@ -39,6 +39,7 @@ from libecalc.domain.resource import Resource
 from libecalc.ecalc_model.equipment.compressor_equipment import CompressorEquipment
 from libecalc.ecalc_model.equipment.equipment_id import EquipmentId
 from libecalc.ecalc_model.equipment.pump_equipment import PumpEquipment
+from libecalc.ecalc_model.equipment.pump_shaft_equipment import PumpShaftEquipment
 from libecalc.ecalc_model.equipment.shaft_equipment import ShaftEquipment
 from libecalc.ecalc_model.process.process_pipeline import ProcessPipeline
 from libecalc.ecalc_model.process.pump.pump_pipeline import PumpPipeline
@@ -59,6 +60,7 @@ from libecalc.presentation.yaml.domain.energy import (
     TimeSeriesEnergyUnitFactory,
 )
 from libecalc.presentation.yaml.domain.energy.compressor import TimeSeriesProcessCompressor
+from libecalc.presentation.yaml.domain.energy.pump import TimeSeriesProcessPump
 from libecalc.presentation.yaml.domain.energy_container_energy_model_builder import EnergyContainerEnergyModel
 from libecalc.presentation.yaml.domain.reference_service import InvalidReferenceException, ReferenceService
 from libecalc.presentation.yaml.domain.strict_expression_evaluator import StrictExpressionEvaluator
@@ -98,6 +100,8 @@ from libecalc.presentation.yaml.yaml_types.energy.yaml_energy_network import (
 from libecalc.presentation.yaml.yaml_types.process.yaml_process_simulation import YamlProcessSimulation
 from libecalc.presentation.yaml.yaml_types.pump.yaml_pump_simulation import YamlPumpSimulation
 from libecalc.presentation.yaml.yaml_types.yaml_compressor import CompressorReference
+from libecalc.presentation.yaml.yaml_types.yaml_pump import PumpReference
+from libecalc.presentation.yaml.yaml_types.yaml_shaft import ShaftReference
 from libecalc.presentation.yaml.yaml_validation_context import (
     ModelContext,
     ModelName,
@@ -188,7 +192,9 @@ class YamlModel:
                 ],
             )
             for shaft in self._configuration.shafts
+            if not shaft.pumps
         }
+        self._pump_shafts = self._create_pump_shafts()
         self._resource_service = resource_service
 
         self._is_validated = False
@@ -202,6 +208,20 @@ class YamlModel:
 
         self._id = uuid.uuid4()  # ID used for "asset" energy container, which is the same as model?
 
+    def _create_pump_shafts(self) -> dict[ShaftReference, PumpShaftEquipment]:
+        """
+        The shafts in SHAFTS with one known pump and no compressors. Any other shaft with a pump is left out: the model
+        is not validated yet, and the validation reports the shaft with its location in the YAML.
+        """
+        pump_shafts: dict[ShaftReference, PumpShaftEquipment] = {}
+        for shaft in self._configuration.shafts:
+            if len(shaft.pumps) != 1 or shaft.compressors or shaft.pumps[0] not in self._pumps:
+                continue
+            pump_shafts[shaft.name] = PumpShaftEquipment(
+                name=shaft.name, pump_equipment_id=self._pumps[shaft.pumps[0]].get_id()
+            )
+        return pump_shafts
+
     def get_compressors(self) -> list[CompressorEquipment]:
         """The physical compressors in COMPRESSORS. Process and energy units reference them by equipment id."""
         return list(self._compressors.values())
@@ -212,6 +232,9 @@ class YamlModel:
 
     def _get_compressor_equipment_ids(self) -> dict[CompressorReference, EquipmentId]:
         return {name: compressor.get_id() for name, compressor in self._compressors.items()}
+
+    def _get_pump_equipment_ids(self) -> dict[PumpReference, EquipmentId]:
+        return {name: pump.get_id() for name, pump in self._pumps.items()}
 
     def _get_definitions(self) -> dict[str, Any]:
         definitions = self._configuration.definitions
@@ -291,7 +314,7 @@ class YamlModel:
             expression_evaluator=expression_evaluator,
             references=reference_objects,
             resources=context.facility_resources,
-            pump_equipment_ids={name: pump.get_id() for name, pump in self._pumps.items()},
+            pump_equipment_ids=self._get_pump_equipment_ids(),
         )
         with self._simulation_errors(yaml_keys):
             return mapper.map_pump_simulation(yaml_pump_simulation)
@@ -383,7 +406,9 @@ class YamlModel:
     ) -> tuple[
         EnergyNetworkTopology | None,
         Sequence[TimeSeriesEnergyUnitFactory],
-        Sequence[TimeSeriesConsumer | TimeSeriesProcessCompressor | TimeSeriesCompressorSampled],
+        Sequence[
+            TimeSeriesConsumer | TimeSeriesProcessCompressor | TimeSeriesProcessPump | TimeSeriesCompressorSampled
+        ],
         list[Period],
     ]:
         self.validate_for_run()
@@ -411,8 +436,9 @@ class YamlModel:
         facility_resources, _ = self._resource_service.get_facility_resources()
         try:
             topology, energy_unit_factories, consumers = EnergyNetworkMapper(
-                shafts=self._shafts,
+                shafts={**self._shafts, **self._pump_shafts},
                 compressor_equipment_ids=self._get_compressor_equipment_ids(),
+                pump_equipment_ids=self._get_pump_equipment_ids(),
                 definitions=self._get_definitions(),
                 timeline_event_service=self._get_timeline_event_service(),
             ).map_energy_network(yaml_energy_network, expression_evaluator, resources=facility_resources)

@@ -1,3 +1,5 @@
+import re
+
 import pytest
 from pydantic import ValidationError
 
@@ -11,10 +13,18 @@ from libecalc.presentation.yaml.yaml_validation_context import YamlModelValidati
 from libecalc.testing.process_builders import (
     YamlCommonStreamDistributionBuilder,
     YamlDefinitionsBuilder,
+    YamlPredefinedFluidDefinitionBuilder,
     YamlProcessPipelineBuilder,
     YamlProcessSimulationBuilder,
     YamlTimelineBuilder,
     shaft_for,
+)
+from libecalc.testing.pump_builders import (
+    YamlPumpBuilder,
+    YamlPumpModelBuilder,
+    YamlPumpPipelineBuilder,
+    YamlPumpSimulationBuilder,
+    shafts_for_pumps,
 )
 from libecalc.testing.yaml_builder import (
     YamlAssetBuilder,
@@ -123,6 +133,32 @@ def test_pipeline_can_only_be_targeted_by_one_simulation():
         )
 
 
+def test_pump_pipeline_can_only_be_targeted_by_one_pump_simulation():
+    pump_pipeline = YamlPumpPipelineBuilder().with_test_data().validate()
+
+    with pytest.raises(
+        ValidationError,
+        match=re.escape(
+            "A pump pipeline can only be targeted by one pump simulation. Conflicts found: 'DefaultPumpPipeline' is "
+            "targeted by ['simulation_1', 'simulation_2']."
+        ),
+    ):
+        (
+            YamlAssetBuilder()
+            .with_end("2025-01-01")
+            .with_pumps([YamlPumpBuilder().with_test_data().validate()])
+            .with_shafts(shafts_for_pumps(pump_pipeline))
+            .with_pump_pipelines([pump_pipeline])
+            .with_pump_simulations(
+                [
+                    YamlPumpSimulationBuilder().with_test_data().with_name("simulation_1").validate(),
+                    YamlPumpSimulationBuilder().with_test_data().with_name("simulation_2").validate(),
+                ]
+            )
+            .validate()
+        )
+
+
 def test_distinct_pipelines_can_each_be_targeted_by_their_own_simulation(
     yaml_process_pipeline_builder_factory,
     yaml_asset_builder_factory,
@@ -187,3 +223,46 @@ def test_unique_references_names_colliding_sections(yaml_legacy_asset_builder_fa
             .with_models([YamlTurbineBuilder().with_test_data().with_name("duplicated_name").validate()])
             .validate()
         )
+
+
+def _asset_builder() -> YamlAssetBuilder:
+    return YamlAssetBuilder().with_end("2025-01-01")
+
+
+@pytest.mark.parametrize(
+    "asset_builder, message",
+    [
+        pytest.param(
+            _asset_builder().with_pumps([YamlPumpBuilder().with_name("pump_a").validate()] * 2),
+            r"PUMPS names must be unique\. Duplicated names are: pump_a",
+            id="two pumps",
+        ),
+        pytest.param(
+            _asset_builder().with_pump_pipelines(
+                [YamlPumpPipelineBuilder().with_test_data().with_name("line_a").validate()] * 2
+            ),
+            r"'line_a' is defined 2 times in PUMP_PIPELINES\.",
+            id="two pump pipelines",
+        ),
+        pytest.param(
+            _asset_builder().with_pump_simulations(
+                [YamlPumpSimulationBuilder().with_test_data().with_name("simulation_a").validate()] * 2
+            ),
+            r"'simulation_a' is defined 2 times in PUMP_SIMULATIONS\.",
+            id="two pump simulations",
+        ),
+        pytest.param(
+            _asset_builder().with_definitions(
+                YamlDefinitionsBuilder()
+                .with_pump_model("shared_name", YamlPumpModelBuilder().with_test_data().validate())
+                .with_fluid("shared_name", YamlPredefinedFluidDefinitionBuilder().with_test_data().validate())
+                .validate()
+            ),
+            r"'shared_name' is used in more than one place: DEFINITIONS\.FLUIDS, DEFINITIONS\.PUMP_MODELS\.",
+            id="a pump model and a fluid",
+        ),
+    ],
+)
+def test_pump_sections_reject_a_name_used_twice(asset_builder: YamlAssetBuilder, message: str):
+    with pytest.raises(ValidationError, match=message):
+        asset_builder.validate()

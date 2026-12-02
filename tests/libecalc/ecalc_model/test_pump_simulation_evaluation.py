@@ -134,6 +134,11 @@ TIME_SERIES:
 PUMPS:
   - NAME: pump_1
   - NAME: pump_2
+SHAFTS:
+  - NAME: pump_1_shaft
+    PUMPS: [pump_1]
+  - NAME: pump_2_shaft
+    PUMPS: [pump_2]
 PUMP_PIPELINES:
   - NAME: line_1
     PROCESS_UNITS:
@@ -244,6 +249,9 @@ TIME_SERIES:
     FILE: periods.csv
 PUMPS:
   - NAME: pump
+SHAFTS:
+  - NAME: pump_shaft
+    PUMPS: [pump]
 PUMP_PIPELINES:
   - NAME: line
     PROCESS_UNITS:
@@ -317,6 +325,11 @@ TIME_SERIES:
 PUMPS:
   - NAME: booster
   - NAME: main
+SHAFTS:
+  - NAME: booster_shaft
+    PUMPS: [booster]
+  - NAME: main_shaft
+    PUMPS: [main]
 PUMP_PIPELINES:
   - NAME: line
     PROCESS_UNITS:
@@ -398,6 +411,11 @@ TIME_SERIES:
 PUMPS:
   - NAME: pump_1
   - NAME: pump_2
+SHAFTS:
+  - NAME: pump_1_shaft
+    PUMPS: [pump_1]
+  - NAME: pump_2_shaft
+    PUMPS: [pump_2]
 PUMP_PIPELINES:
   - NAME: line_1
     PROCESS_UNITS:

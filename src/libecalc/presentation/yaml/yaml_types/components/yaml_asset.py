@@ -39,7 +39,7 @@ from libecalc.presentation.yaml.yaml_types.streams.yaml_inlet_stream import Yaml
 from libecalc.presentation.yaml.yaml_types.time_series.yaml_time_series import YamlTimeSeriesCollection
 from libecalc.presentation.yaml.yaml_types.yaml_compressor import CompressorReference, YamlCompressor
 from libecalc.presentation.yaml.yaml_types.yaml_default_datetime import YamlDefaultDatetime
-from libecalc.presentation.yaml.yaml_types.yaml_pump import YamlPump
+from libecalc.presentation.yaml.yaml_types.yaml_pump import PumpReference, YamlPump
 from libecalc.presentation.yaml.yaml_types.yaml_shaft import ShaftReference, YamlShaft
 from libecalc.presentation.yaml.yaml_types.yaml_timeline import YamlTimeline
 from libecalc.presentation.yaml.yaml_types.yaml_variable import YamlVariables
@@ -265,7 +265,8 @@ class YamlNextgenAsset(YamlAssetCommon):
     shafts: list[YamlShaft] = Field(
         default_factory=list,
         title="SHAFTS",
-        description="Defines named shafts representing mechanical connections between drivers and driven equipment.",
+        description="Defines named shafts representing mechanical connections between drivers and driven equipment. "
+        "A shaft holds compressors or one pump.",
     )
     compressors: list[YamlCompressor] = Field(
         default_factory=list,
@@ -297,8 +298,8 @@ class YamlNextgenAsset(YamlAssetCommon):
     pumps: list[YamlPump] = Field(
         default_factory=list,
         title="PUMPS",
-        description="Defines the physical pumps in the model. Pump process units in PUMP_PIPELINES refer to a pump "
-        "by name with PUMP.",
+        description="Defines the physical pumps in the model. Pump process units in PUMP_PIPELINES and shafts in "
+        "SHAFTS refer to a pump by name with PUMP and PUMPS.",
     )
     pump_pipelines: list[YamlPumpPipeline] = Field(
         default_factory=list,
@@ -322,6 +323,9 @@ class YamlNextgenAsset(YamlAssetCommon):
                 ("DEFINITIONS.FLUIDS", self.definitions.fluids.keys()),
                 ("DEFINITIONS.PERFORMANCE_CURVES", self.definitions.performance_curves.keys()),
                 ("PROCESS_SIMULATIONS", (simulation.name for simulation in self.process_simulations)),
+                ("DEFINITIONS.PUMP_MODELS", self.definitions.pump_models.keys()),
+                ("PUMP_PIPELINES", (pump_pipeline.name for pump_pipeline in self.pump_pipelines)),
+                ("PUMP_SIMULATIONS", (pump_simulation.name for pump_simulation in self.pump_simulations)),
                 ("INLET_STREAMS", (inlet_stream.name for inlet_stream in self.inlet_streams)),
                 ("TIMELINE.EVENTS", self.timeline.events.keys() if self.timeline is not None else ()),
                 ("TIMELINE.PHASES", self.timeline.phases.keys() if self.timeline is not None else ()),
@@ -332,26 +336,23 @@ class YamlNextgenAsset(YamlAssetCommon):
     @model_validator(mode="after")
     def validate_pipeline_targeted_by_single_simulation(self):
         """A process pipeline can currently only be solved by a single process simulation."""
-        simulations_by_target: dict[str, list[str]] = defaultdict(list)
-        for process_simulation in self.process_simulations:
-            for target in process_simulation.targets:
-                simulations_by_target[target].append(process_simulation.name)
-
-        conflicts = {
-            target: simulation_names
-            for target, simulation_names in simulations_by_target.items()
-            if len(simulation_names) > 1
-        }
-
+        conflicts = _simulations_by_shared_target(self.process_simulations)
         if conflicts:
-            conflict_descriptions = ", ".join(
-                f"'{target}' is targeted by {simulation_names}" for target, simulation_names in conflicts.items()
-            )
             raise ValueError(
                 "A process pipeline can currently only be targeted by one process simulation. "
-                f"Conflicts found: {conflict_descriptions}."
+                f"Conflicts found: {_describe_shared_targets(conflicts)}."
             )
+        return self
 
+    @model_validator(mode="after")
+    def validate_pump_pipeline_targeted_by_single_simulation(self):
+        """Each pump simulation gives its pumps a shaft power, so a pump pipeline is solved by one of them."""
+        conflicts = _simulations_by_shared_target(self.pump_simulations)
+        if conflicts:
+            raise ValueError(
+                "A pump pipeline can only be targeted by one pump simulation. "
+                f"Conflicts found: {_describe_shared_targets(conflicts)}."
+            )
         return self
 
     @field_validator("shafts", mode="after")
@@ -379,6 +380,18 @@ class YamlNextgenAsset(YamlAssetCommon):
                 f"{alias} names must be unique. Duplicated names are: {', '.join(sorted(duplicated_names))}"
             )
         return compressors
+
+    @field_validator("pumps", mode="after")
+    @classmethod
+    def validate_unique_pump_names(cls, pumps: list[YamlPump], info: ValidationInfo) -> list[YamlPump]:
+        duplicated_names = get_duplicates(pump.name for pump in pumps)
+        if duplicated_names:
+            field_name = info.field_name
+            alias = cls.model_fields[field_name].alias if field_name is not None else "PUMPS"
+            raise ValueError(
+                f"{alias} names must be unique. Duplicated names are: {', '.join(sorted(duplicated_names))}"
+            )
+        return pumps
 
     @field_validator("inlet_streams", "process_pipelines", mode="before")
     @classmethod
@@ -430,6 +443,18 @@ class YamlNextgenAsset(YamlAssetCommon):
     def _shaft_compressor_references(self) -> list[tuple[CompressorReference, str]]:
         """Every compressor listed in SHAFTS, as (compressor, human-readable location)."""
         return [(compressor, f"shaft '{shaft.name}'") for shaft in self.shafts for compressor in shaft.compressors]
+
+    def _pipeline_pump_references(self) -> list[tuple[PumpReference, str]]:
+        """Every pump placed in PUMP_PIPELINES, as (pump, human-readable location)."""
+        return [
+            (pump, f"pump pipeline '{pump_pipeline.name}'")
+            for pump_pipeline in self.pump_pipelines
+            for pump in pump_pipeline.pumps
+        ]
+
+    def _shaft_pump_references(self) -> list[tuple[PumpReference, str]]:
+        """Every pump listed in SHAFTS, as (pump, human-readable location)."""
+        return [(pump, f"shaft '{shaft.name}'") for shaft in self.shafts for pump in shaft.pumps]
 
     def _shaft_by_compressor(self) -> dict[CompressorReference, ShaftReference]:
         return {compressor: shaft.name for shaft in self.shafts for compressor in shaft.compressors}
@@ -573,6 +598,83 @@ class YamlNextgenAsset(YamlAssetCommon):
         return self
 
     @model_validator(mode="after")
+    def validate_pump_references(self):
+        available_pump_names = {pump.name for pump in self.pumps}
+        locations_by_unknown_pump: dict[PumpReference, list[str]] = defaultdict(list)
+        for pump_reference, location in self._pipeline_pump_references() + self._shaft_pump_references():
+            if pump_reference not in available_pump_names:
+                locations_by_unknown_pump[pump_reference].append(location)
+
+        if locations_by_unknown_pump:
+            available = ", ".join(sorted(available_pump_names)) or "none"
+            violations = [
+                f"Pump '{pump_name}' referenced in {', '.join(locations)} is not defined."
+                for pump_name, locations in locations_by_unknown_pump.items()
+            ]
+            raise ValueError("\n".join([*violations, f"Available pumps in PUMPS: {available}."]))
+        return self
+
+    @model_validator(mode="after")
+    def validate_pump_on_single_shaft(self):
+        shafts_by_pump: dict[PumpReference, list[ShaftReference]] = defaultdict(list)
+        for shaft in self.shafts:
+            for pump in shaft.pumps:
+                shafts_by_pump[pump].append(shaft.name)
+
+        violations = [
+            f"Pump '{pump_name}' is listed more than once in SHAFTS, on shafts: {', '.join(shaft_names)}."
+            for pump_name, shaft_names in shafts_by_pump.items()
+            if len(shaft_names) > 1
+        ]
+        if violations:
+            raise ValueError("\n".join([*violations, "A pump can be listed on one shaft only."]))
+        return self
+
+    @model_validator(mode="after")
+    def validate_pump_placed_once(self):
+        """The pump simulation gives a pump one shaft power, so a pump is placed in one place."""
+        locations_by_pump: dict[PumpReference, list[str]] = defaultdict(list)
+        for pump_reference, location in self._pipeline_pump_references():
+            locations_by_pump[pump_reference].append(location)
+
+        violations = [
+            f"Pump '{pump_name}' is placed more than once in PUMP_PIPELINES: {', '.join(locations)}."
+            for pump_name, locations in locations_by_pump.items()
+            if len(locations) > 1
+        ]
+        if violations:
+            raise ValueError("\n".join([*violations, "A pump can be placed once."]))
+        return self
+
+    @model_validator(mode="after")
+    def validate_pump_alone_on_shaft(self):
+        """Each pump sets its own speed, and nothing solves a speed shared with other equipment on its shaft."""
+        violations: list[str] = []
+        for shaft in self.shafts:
+            if len(shaft.pumps) > 1:
+                violations.append(f"Shaft '{shaft.name}' has more than one pump: {', '.join(shaft.pumps)}.")
+            if shaft.pumps and shaft.compressors:
+                violations.append(f"Shaft '{shaft.name}' has both compressors and pumps.")
+        if violations:
+            raise ValueError("\n".join([*violations, "A shaft with a pump holds that pump only."]))
+        return self
+
+    @model_validator(mode="after")
+    def validate_pipeline_pumps_on_shaft(self):
+        """A drive train reaches a pump through its shaft."""
+        pumps_on_shafts = {pump for pump, _ in self._shaft_pump_references()}
+        violations = [
+            f"Pump '{pump_name}' in {location} is not on a shaft."
+            for pump_name, location in self._pipeline_pump_references()
+            if pump_name not in pumps_on_shafts
+        ]
+        if violations:
+            raise ValueError(
+                "\n".join([*violations, "Add each pump placed in a pump pipeline to PUMPS of a shaft in SHAFTS."])
+            )
+        return self
+
+    @model_validator(mode="after")
     def validate_drive_train_shaft_references(self):
         if self.energy_network is None:
             return self
@@ -632,30 +734,34 @@ class YamlNextgenAsset(YamlAssetCommon):
     @model_validator(mode="after")
     def validate_driven_shafts(self):
         """
-        A DRIVE_TRAIN's demand is the shaft power of the compressors on its shaft, taken from their process
-        simulation. A driven shaft with no compressors, or with a compressor no simulation solves, would silently lose
+        A DRIVE_TRAIN's demand is the shaft power of the compressors or the pump on its shaft, taken from their
+        simulation. A driven shaft with neither, or with a compressor or pump no simulation solves, would silently lose
         demand.
         """
         if self.energy_network is None:
             return self
 
-        compressors_by_shaft = {shaft.name: shaft.compressors for shaft in self.shafts}
+        shaft_by_name = {shaft.name: shaft for shaft in self.shafts}
         targeted_pipelines = {target for simulation in self.process_simulations for target in simulation.targets}
         pipeline_by_compressor = {
             compressor: pipeline.name for pipeline in self.process_pipelines for compressor in pipeline.compressors
+        }
+        targeted_pump_pipelines = {target for simulation in self.pump_simulations for target in simulation.targets}
+        pump_pipeline_by_pump = {
+            pump: pump_pipeline.name for pump_pipeline in self.pump_pipelines for pump in pump_pipeline.pumps
         }
 
         violations: list[str] = []
         for unit in self.energy_network.units:
             if not isinstance(unit, YamlDriveTrain):
                 continue
-            compressors = compressors_by_shaft.get(unit.shaft, [])
-            if not compressors:
+            shaft = shaft_by_name[unit.shaft]
+            if not shaft.compressors and not shaft.pumps:
                 violations.append(
-                    f"A drive train drives shaft '{unit.shaft}', which has no compressors. "
-                    f"List the compressors on the shaft in COMPRESSORS of the shaft in SHAFTS."
+                    f"A drive train drives shaft '{unit.shaft}', which has no compressors or pumps. "
+                    f"List the compressors or the pump on the shaft in COMPRESSORS or PUMPS of the shaft in SHAFTS."
                 )
-            for compressor_name in compressors:
+            for compressor_name in shaft.compressors:
                 pipeline_name = pipeline_by_compressor.get(compressor_name)
                 if pipeline_name in targeted_pipelines:
                     continue
@@ -667,16 +773,47 @@ class YamlNextgenAsset(YamlAssetCommon):
                 violations.append(
                     f"Compressor '{compressor_name}' on shaft '{unit.shaft}', driven by a drive train, {placement}."
                 )
+            for pump_name in shaft.pumps:
+                pump_pipeline_name = pump_pipeline_by_pump.get(pump_name)
+                if pump_pipeline_name in targeted_pump_pipelines:
+                    continue
+                placement = (
+                    "is not placed in any pump pipeline"
+                    if pump_pipeline_name is None
+                    else f"is placed in pump pipeline '{pump_pipeline_name}', which no pump simulation targets"
+                )
+                violations.append(f"Pump '{pump_name}' on shaft '{unit.shaft}', driven by a drive train, {placement}.")
         if violations:
             raise ValueError(
                 "\n".join(
                     [
                         *violations,
-                        "A drive train gets its demand from the process simulation of each compressor on its shaft.",
+                        "A drive train gets its demand from the simulation of each compressor or pump on its shaft.",
                     ]
                 )
             )
         return self
+
+
+def _simulations_by_shared_target(
+    simulations: Iterable[YamlProcessSimulation | YamlPumpSimulation],
+) -> dict[str, list[str]]:
+    """The pipelines that more than one simulation targets, with the names of those simulations."""
+    simulations_by_target: dict[str, list[str]] = defaultdict(list)
+    for simulation in simulations:
+        for target in simulation.targets:
+            simulations_by_target[target].append(simulation.name)
+    return {
+        target: simulation_names
+        for target, simulation_names in simulations_by_target.items()
+        if len(simulation_names) > 1
+    }
+
+
+def _describe_shared_targets(simulations_by_target: dict[str, list[str]]) -> str:
+    return ", ".join(
+        f"'{target}' is targeted by {simulation_names}" for target, simulation_names in simulations_by_target.items()
+    )
 
 
 def _substitute_descriptions(node: Any, substitutions: dict[str, str]) -> Any:

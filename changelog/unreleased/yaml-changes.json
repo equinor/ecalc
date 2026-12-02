@@ -1,0 +1,41 @@
+{
+  "entries": [
+    {
+      "kind": "added",
+      "path": [
+        "SHAFTS",
+        "PUMPS"
+      ],
+      "description": "A shaft can hold one pump instead of compressors. A DRIVE_TRAIN on the shaft drives the pump, and its demand is the pump's shaft power from the pump simulation. A pump placed in a pump pipeline must be on a shaft: add a shaft with PUMPS for each pump in existing models. A pump has no entry in MECHANICAL_EFFICIENCIES, since the efficiency in its chart includes the mechanical losses."
+    },
+    {
+      "kind": "changed",
+      "path": [
+        "DEFINITIONS",
+        "PUMP_MODELS"
+      ],
+      "description": "A name cannot be used in another section that is referred to by name, such as DEFINITIONS.FLUIDS or PUMP_PIPELINES."
+    },
+    {
+      "kind": "changed",
+      "path": [
+        "PUMPS"
+      ],
+      "description": "Names must be unique."
+    },
+    {
+      "kind": "changed",
+      "path": [
+        "PUMP_PIPELINES"
+      ],
+      "description": "Names must be unique, and a name cannot be used in another section that is referred to by name, such as PUMP_SIMULATIONS or PROCESS_PIPELINES. A pump can be placed once in PUMP_PIPELINES."
+    },
+    {
+      "kind": "changed",
+      "path": [
+        "PUMP_SIMULATIONS"
+      ],
+      "description": "Names must be unique, and a name cannot be used in another section that is referred to by name, such as PUMP_PIPELINES or PROCESS_SIMULATIONS. A pump pipeline can be targeted by one pump simulation only."
+    }
+  ]
+}

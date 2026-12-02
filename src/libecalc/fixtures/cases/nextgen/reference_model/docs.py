@@ -62,13 +62,14 @@ The model contains:
   generator model, given inline).
 - One `PROCESS_SIMULATIONS` entry that distributes a common inlet stream between the export trains, with constraints for each
   train.
-- Two pumps defined in `PUMPS`, run in `PUMP_PIPELINES` with a pump model from `DEFINITIONS.PUMP_MODELS`, and one
-  `PUMP_SIMULATIONS` entry that distributes a common liquid inlet stream between the pump pipelines.
+- Two pumps defined in `PUMPS`, each on its own shaft in `SHAFTS`, run in `PUMP_PIPELINES` with a pump model from
+  `DEFINITIONS.PUMP_MODELS`, and one `PUMP_SIMULATIONS` entry that distributes a common liquid inlet stream between the
+  pump pipelines.
 - An `ENERGY_NETWORK` with fuel gas, diesel and electrical sources (the electrical source and cable both have a
   `CAPACITY`), three generator sets (one referencing a shared `DEFINITIONS.PERFORMANCE_CURVES` entry, one with an
   inline, diesel-scaled curve, and one engine-driven), gas turbines, an electrical bus merging the generator sets and
   an electrical source (mixing the full `YamlJunctionInput` form with the bare-string shorthand for the uncapped last
-  input), an electrical cable, motors, drive trains for the export trains, electrical consumers (one with a flat
+  input), an electrical cable, motors, drive trains for the export trains and for each pump, electrical consumers (one with a flat
   `LOAD`, one with a `LOAD` curve keyed on a time series variable, one fed directly by the engine-driven generator
   set), a `FUEL_GAS_CONSUMER` with a `FILE`-backed rate curve, a `DIESEL_CONSUMER` with a flat `RATE`, sampled
   compressors driven by an electrical motor and by a gas turbine (one using all three lookup variables, the other
