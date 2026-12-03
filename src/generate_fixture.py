@@ -1,12 +1,7 @@
 import argparse
 from pathlib import Path
 
-from libecalc.fixtures.cases.nextgen.reference_model import (
-    build_reference_model,
-    example_files,
-    export_example_archive,
-    export_example_page,
-)
+from libecalc.fixtures.cases.nextgen import failing_pump_model, reference_model
 
 DEFAULT_DOCS_DIRECTORY = Path(__file__).parent.parent / "docs" / "docs" / "about" / "nextgen"
 DEFAULT_ARCHIVE_DIRECTORY = Path(__file__).parent.parent / "docs" / "static" / "examples" / "nextgen"
@@ -16,11 +11,15 @@ def main(
     docs_directory: Path = DEFAULT_DOCS_DIRECTORY,
     archive_directory: Path = DEFAULT_ARCHIVE_DIRECTORY,
 ) -> None:
-    model = build_reference_model()
-    files = example_files(model)
+    model = reference_model.build_reference_model()
+    files = reference_model.example_files(model)
+    failing_pump = failing_pump_model.build_failing_pump_model()
+    failing_pump_files = failing_pump_model.example_files(failing_pump)
     generated_paths = [
-        export_example_archive(archive_directory, files),
-        export_example_page(docs_directory, model, files),
+        reference_model.export_example_archive(archive_directory, files),
+        reference_model.export_example_page(docs_directory, model, files),
+        failing_pump_model.export_example_archive(archive_directory, failing_pump_files),
+        failing_pump_model.export_example_page(docs_directory, failing_pump, failing_pump_files),
     ]
     for path in generated_paths:
         print(f"Generated: {path}")
@@ -28,7 +27,7 @@ def main(
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
-        description="Generate the nextgen example documentation page and archive for the latest YAML version."
+        description="Generate the nextgen example documentation pages and archives for the latest YAML version."
     )
     parser.add_argument("--docs-directory", type=Path, default=DEFAULT_DOCS_DIRECTORY)
     parser.add_argument("--archive-directory", type=Path, default=DEFAULT_ARCHIVE_DIRECTORY)

@@ -51,7 +51,8 @@ This is an example of a NextGen eCalc model.
 It is generated from the model builders in the eCalc library, and verified by the library tests.
 See the [Process Reference](./process-reference.mdx) and the [Energy Reference](./energy-reference.mdx) for a
 description of every element, and the [NextGen changelog](../../changelog/nextgen.md) for what changed between
-releases.
+releases. See the [failing pump example](./failing-pump-example.mdx) for a minimal model where a pump fails in one
+period.
 
 The model contains:
 
