@@ -230,6 +230,9 @@ class YamlModel:
         """The shafts in SHAFTS, with the ids of the compressors on them. Needs no process or energy mapping."""
         return list(self._shafts.values())
 
+    def get_pump_shafts(self) -> list[PumpShaftEquipment]:
+        return list(self._pump_shafts.values())
+
     def _get_compressor_equipment_ids(self) -> dict[CompressorReference, EquipmentId]:
         return {name: compressor.get_id() for name, compressor in self._compressors.items()}
 
