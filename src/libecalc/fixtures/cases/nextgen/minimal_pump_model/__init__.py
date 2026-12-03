@@ -4,6 +4,6 @@ from .export import (
     MODEL_FILE_NAME,
     example_files,
     export_example_archive,
-    export_failing_pump_model,
+    export_minimal_pump_model,
 )
-from .model import RESOURCE_DIRECTORY, build_failing_pump_model
+from .model import RESOURCE_DIRECTORY, build_minimal_pump_model

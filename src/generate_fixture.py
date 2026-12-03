@@ -1,9 +1,9 @@
 import argparse
 from pathlib import Path
 
-from libecalc.fixtures.cases.nextgen import failing_pump_model, reference_model
+from libecalc.fixtures.cases.nextgen import minimal_pump_model, reference_model
 
-DEFAULT_DOCS_DIRECTORY = Path(__file__).parent.parent / "docs" / "docs" / "about" / "nextgen"
+DEFAULT_DOCS_DIRECTORY = Path(__file__).parent.parent / "docs" / "docs" / "about" / "nextgen" / "examples"
 DEFAULT_ARCHIVE_DIRECTORY = Path(__file__).parent.parent / "docs" / "static" / "examples" / "nextgen"
 
 
@@ -13,13 +13,13 @@ def main(
 ) -> None:
     model = reference_model.build_reference_model()
     files = reference_model.example_files(model)
-    failing_pump = failing_pump_model.build_failing_pump_model()
-    failing_pump_files = failing_pump_model.example_files(failing_pump)
+    minimal_pump = minimal_pump_model.build_minimal_pump_model()
+    minimal_pump_files = minimal_pump_model.example_files(minimal_pump)
     generated_paths = [
         reference_model.export_example_archive(archive_directory, files),
         reference_model.export_example_page(docs_directory, model, files),
-        failing_pump_model.export_example_archive(archive_directory, failing_pump_files),
-        failing_pump_model.export_example_page(docs_directory, failing_pump, failing_pump_files),
+        minimal_pump_model.export_example_archive(archive_directory, minimal_pump_files),
+        minimal_pump_model.export_example_page(docs_directory, minimal_pump, minimal_pump_files),
     ]
     for path in generated_paths:
         print(f"Generated: {path}")

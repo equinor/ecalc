@@ -128,7 +128,7 @@ def _energy_network():
     )
 
 
-def build_failing_pump_model() -> YamlNextgenAsset:
+def build_minimal_pump_model() -> YamlNextgenAsset:
     return (
         YamlAssetBuilder()
         .with_start(START)
