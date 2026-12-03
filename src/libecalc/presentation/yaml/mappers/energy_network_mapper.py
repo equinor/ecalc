@@ -8,6 +8,7 @@ from libecalc.common.utils.ecalc_uuid import ecalc_id_generator
 from libecalc.common.variables import ExpressionEvaluator
 from libecalc.domain.resource import Resource
 from libecalc.ecalc_model.equipment.equipment_id import EquipmentId
+from libecalc.ecalc_model.equipment.pump_shaft_equipment import PumpShaftEquipment
 from libecalc.ecalc_model.equipment.shaft_equipment import ShaftEquipment
 from libecalc.ecalc_model.model_event import EnergyUnitEventChangeType, EnergyUnitModelEvent
 from libecalc.ecalc_model.timeline_event import TimelineEventService
@@ -40,6 +41,7 @@ from libecalc.presentation.yaml.domain.energy import (
     TimeSeriesSourceFactory,
 )
 from libecalc.presentation.yaml.domain.energy.compressor import TimeSeriesProcessCompressor
+from libecalc.presentation.yaml.domain.energy.pump import TimeSeriesProcessPump
 from libecalc.presentation.yaml.domain.time_series_expression import TimeSeriesExpression
 from libecalc.presentation.yaml.mappers.energy.combustion_engine_fuel_model_mapper import (
     map_combustion_engine_fuel_model,
@@ -88,6 +90,7 @@ from libecalc.presentation.yaml.yaml_types.energy.yaml_generator_set_definition 
 from libecalc.presentation.yaml.yaml_types.energy.yaml_turbine_definition import YamlTurbineDefinition
 from libecalc.presentation.yaml.yaml_types.process.yaml_process_references import DefinitionReference
 from libecalc.presentation.yaml.yaml_types.yaml_compressor import CompressorReference
+from libecalc.presentation.yaml.yaml_types.yaml_pump import PumpReference
 from libecalc.presentation.yaml.yaml_types.yaml_shaft import ShaftReference
 
 _ENERGY_CLASSES: dict[EnergyType, type[Energy]] = {
@@ -101,8 +104,9 @@ _ENERGY_CLASSES: dict[EnergyType, type[Energy]] = {
 class EnergyNetworkMapper:
     def __init__(
         self,
-        shafts: Mapping[ShaftReference, ShaftEquipment],
+        shafts: Mapping[ShaftReference, ShaftEquipment | PumpShaftEquipment],
         compressor_equipment_ids: Mapping[CompressorReference, EquipmentId],
+        pump_equipment_ids: Mapping[PumpReference, EquipmentId],
         timeline_event_service: TimelineEventService,
         definitions: dict[str, Any] | None = None,
     ):
@@ -110,6 +114,9 @@ class EnergyNetworkMapper:
         self._compressor_equipment_ids = compressor_equipment_ids
         self._compressor_names_by_equipment_id = {
             compressor_equipment_id: name for name, compressor_equipment_id in compressor_equipment_ids.items()
+        }
+        self._pump_names_by_equipment_id = {
+            pump_equipment_id: name for name, pump_equipment_id in pump_equipment_ids.items()
         }
         self._definitions = definitions or {}
         self._timeline_event_service = timeline_event_service
@@ -122,7 +129,9 @@ class EnergyNetworkMapper:
     ) -> tuple[
         EnergyNetworkTopology,
         Sequence[TimeSeriesEnergyUnitFactory],
-        Sequence[TimeSeriesConsumer | TimeSeriesProcessCompressor | TimeSeriesCompressorSampled],
+        Sequence[
+            TimeSeriesConsumer | TimeSeriesProcessCompressor | TimeSeriesProcessPump | TimeSeriesCompressorSampled
+        ],
     ]:
         """Return topology, node factories (including junctions), and consumers.
 
@@ -155,15 +164,24 @@ class EnergyNetworkMapper:
                     for entry in unit.mechanical_efficiencies
                 }
 
-                for compressor_equipment_id in self._shafts[unit.shaft].compressor_equipment_ids:
-                    compressor_name = self._get_compressor_name(compressor_equipment_id)
-                    node = TimeSeriesProcessCompressor(
-                        compressor_equipment_id=compressor_equipment_id,
-                        name=compressor_name,
-                        mechanical_efficiency=mechanical_efficiencies.get(compressor_name),
+                shaft = self._shafts[unit.shaft]
+                if isinstance(shaft, PumpShaftEquipment):
+                    pump_node = TimeSeriesProcessPump(
+                        pump_equipment_id=shaft.pump_equipment_id,
+                        name=self._pump_names_by_equipment_id[shaft.pump_equipment_id],
                     )
-                    mapped_nodes.append((node, MechanicalPower, None))
-                    connections.append((input_id, node.get_id()))
+                    mapped_nodes.append((pump_node, MechanicalPower, None))
+                    connections.append((input_id, pump_node.get_id()))
+                else:
+                    for compressor_equipment_id in shaft.compressor_equipment_ids:
+                        compressor_name = self._get_compressor_name(compressor_equipment_id)
+                        node = TimeSeriesProcessCompressor(
+                            compressor_equipment_id=compressor_equipment_id,
+                            name=compressor_name,
+                            mechanical_efficiency=mechanical_efficiencies.get(compressor_name),
+                        )
+                        mapped_nodes.append((node, MechanicalPower, None))
+                        connections.append((input_id, node.get_id()))
             else:
                 node_id = node_ids_by_name.get(unit.name) or EnergyUnitId(ecalc_id_generator())
                 node, input_type, output_type = self._map_unit(
@@ -190,7 +208,10 @@ class EnergyNetworkMapper:
         consumers = [
             node
             for node, _, _ in mapped_nodes
-            if isinstance(node, TimeSeriesConsumer | TimeSeriesProcessCompressor | TimeSeriesCompressorSampled)
+            if isinstance(
+                node,
+                TimeSeriesConsumer | TimeSeriesProcessCompressor | TimeSeriesProcessPump | TimeSeriesCompressorSampled,
+            )
         ]
         return topology, energy_unit_factories, consumers
 
@@ -237,8 +258,8 @@ class EnergyNetworkMapper:
             seen.add(name)
         if duplicates:
             raise EcalcValidationException(
-                f"Duplicate names: {duplicates}. Note that a DRIVE_TRAIN adds a unit named after each compressor on "
-                f"its shaft, which must differ from the names of sources and units."
+                f"Duplicate names: {duplicates}. Note that a DRIVE_TRAIN adds a unit named after each compressor or pump "
+                f"on its shaft, which must differ from the names of sources and units."
             )
 
     @staticmethod

@@ -1,3 +1,5 @@
+import re
+
 import pytest
 from pydantic import ValidationError
 
@@ -7,6 +9,9 @@ from libecalc.presentation.yaml.yaml_types.energy.yaml_turbine_definition import
 from libecalc.presentation.yaml.yaml_types.process.yaml_process_pipeline import (
     YamlProcessPipeline,
 )
+from libecalc.presentation.yaml.yaml_types.pump.yaml_pump_pipeline import YamlPumpPipeline
+from libecalc.presentation.yaml.yaml_types.yaml_compressor import YamlCompressor
+from libecalc.presentation.yaml.yaml_types.yaml_pump import YamlPump
 from libecalc.presentation.yaml.yaml_types.yaml_shaft import YamlShaft
 from libecalc.testing.energy_builders import YamlDriveTrainBuilder, YamlEnergyNetworkBuilder
 from libecalc.testing.process_builders import (
@@ -15,6 +20,9 @@ from libecalc.testing.process_builders import (
     YamlProcessPipelineBuilder,
     YamlProcessSimulationBuilder,
     compressors_in,
+)
+from libecalc.testing.pump_builders import (
+    YamlPumpPipelineBuilder,
 )
 from libecalc.testing.yaml_builder import YamlAssetBuilder
 
@@ -221,4 +229,125 @@ def test_rejects_mechanical_efficiency_for_compressor_not_on_the_drive_trains_sh
             pipelines=[pipeline],
             targeted=[pipeline],
             energy_network=energy_network,
+        )
+
+
+def _pump_pipeline(name: str, *pumps: str) -> YamlPumpPipeline:
+    builder = YamlPumpPipelineBuilder().with_name(name)
+    for pump in pumps:
+        builder.with_pump_item(pump)
+    return builder.validate()
+
+
+def _pump_asset(
+    *,
+    pumps: list[str],
+    shafts: list[YamlShaft],
+    pump_pipelines: list[YamlPumpPipeline],
+    compressors: list[str] | None = None,
+    energy_network: YamlEnergyNetwork | None = None,
+) -> YamlNextgenAsset:
+    builder = (
+        YamlAssetBuilder()
+        .with_end("2025-01-01")
+        .with_pumps([YamlPump(name=pump) for pump in pumps])
+        .with_compressors([YamlCompressor(name=compressor) for compressor in compressors or []])
+        .with_shafts(shafts)
+        .with_pump_pipelines(pump_pipelines)
+    )
+    if energy_network is not None:
+        builder.with_energy_network(energy_network)
+    return builder.validate()
+
+
+@pytest.mark.parametrize(
+    "pumps, shafts, pump_pipelines, compressors, message",
+    [
+        pytest.param(
+            ["pump_a"],
+            [YamlShaft(name="shaft_a", pumps=["pump_a"]), YamlShaft(name="shaft_b", pumps=["pump_b"])],
+            [_pump_pipeline("line_a", "pump_a"), _pump_pipeline("line_b", "pump_b")],
+            [],
+            "Pump 'pump_b' referenced in pump pipeline 'line_b', shaft 'shaft_b' is not defined.\n"
+            "Available pumps in PUMPS: pump_a.",
+            id="unknown pump in a pump pipeline and on a shaft",
+        ),
+        pytest.param(
+            ["pump_a"],
+            [YamlShaft(name="shaft_a", pumps=["pump_a"]), YamlShaft(name="shaft_b", pumps=["pump_a"])],
+            [_pump_pipeline("line_a", "pump_a")],
+            [],
+            "Pump 'pump_a' is listed more than once in SHAFTS, on shafts: shaft_a, shaft_b.\n"
+            "A pump can be listed on one shaft only.",
+            id="pump on two shafts",
+        ),
+        pytest.param(
+            ["pump_a"],
+            [YamlShaft(name="shaft_a", pumps=["pump_a"])],
+            [_pump_pipeline("line_a", "pump_a"), _pump_pipeline("line_b", "pump_a")],
+            [],
+            "Pump 'pump_a' is placed more than once in PUMP_PIPELINES: pump pipeline 'line_a', pump pipeline "
+            "'line_b'.\nA pump can be placed once.",
+            id="pump placed in two pump pipelines",
+        ),
+        pytest.param(
+            ["pump_a", "pump_b"],
+            [YamlShaft(name="shaft_a", pumps=["pump_a", "pump_b"])],
+            [_pump_pipeline("line_a", "pump_a"), _pump_pipeline("line_b", "pump_b")],
+            [],
+            "Shaft 'shaft_a' has more than one pump: pump_a, pump_b.\nA shaft with a pump holds that pump only.",
+            id="two pumps on one shaft",
+        ),
+        pytest.param(
+            ["pump_a"],
+            [YamlShaft(name="shaft_a", compressors=["compressor_a"], pumps=["pump_a"])],
+            [_pump_pipeline("line_a", "pump_a")],
+            ["compressor_a"],
+            "Shaft 'shaft_a' has both compressors and pumps.\nA shaft with a pump holds that pump only.",
+            id="pump beside a compressor",
+        ),
+        pytest.param(
+            ["pump_a", "pump_b"],
+            [YamlShaft(name="shaft_a", pumps=["pump_a"])],
+            [_pump_pipeline("line_a", "pump_a", "pump_b")],
+            [],
+            "Pump 'pump_b' in pump pipeline 'line_a' is not on a shaft.\n"
+            "Add each pump placed in a pump pipeline to PUMPS of a shaft in SHAFTS.",
+            id="placed pump on no shaft",
+        ),
+    ],
+)
+def test_rejects_invalid_pump_shaft_membership(pumps, shafts, pump_pipelines, compressors, message):
+    with pytest.raises(ValidationError, match=re.escape(message)):
+        _pump_asset(pumps=pumps, shafts=shafts, pump_pipelines=pump_pipelines, compressors=compressors)
+
+
+@pytest.mark.parametrize(
+    "pump_pipelines, message",
+    [
+        pytest.param(
+            [],
+            "Pump 'pump_a' on shaft 'shaft_a', driven by a drive train, is not placed in any pump pipeline.",
+            id="driven pump in no pump pipeline",
+        ),
+        pytest.param(
+            [_pump_pipeline("line_a", "pump_a")],
+            "Pump 'pump_a' on shaft 'shaft_a', driven by a drive train, is placed in pump pipeline 'line_a', which no "
+            "pump simulation targets.",
+            id="driven pump in untargeted pump pipeline",
+        ),
+    ],
+)
+def test_rejects_driven_shaft_without_simulated_pump(pump_pipelines, message):
+    with pytest.raises(
+        ValidationError,
+        match=re.escape(
+            f"{message}\nA drive train gets its demand from the simulation of each compressor or pump on its shaft."
+        ),
+    ):
+        _pump_asset(
+            pumps=["pump_a"],
+            shafts=[YamlShaft(name="shaft_a", pumps=["pump_a"])],
+            pump_pipelines=pump_pipelines,
+            energy_network=_drive_train_network("shaft_a"),
         )

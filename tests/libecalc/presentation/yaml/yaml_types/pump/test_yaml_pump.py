@@ -42,6 +42,13 @@ PUMPS:
   - NAME: pump_b
   - NAME: pump_c
     ALIAS: Pump C
+SHAFTS:
+  - NAME: pump_a_shaft
+    PUMPS: [pump_a]
+  - NAME: pump_b_shaft
+    PUMPS: [pump_b]
+  - NAME: pump_c_shaft
+    PUMPS: [pump_c]
 PUMP_PIPELINES:
   - NAME: line_a
     PROCESS_UNITS:

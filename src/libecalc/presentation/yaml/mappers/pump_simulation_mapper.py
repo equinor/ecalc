@@ -141,7 +141,7 @@ class PumpSimulationMapper:
                     yaml_constraint = constraint_by_pump[yaml_process_unit.pump]
                     mixer = TimeSeriesDirectMixerProcessUnit()
                     splitter = TimeSeriesDirectSplitterProcessUnit()
-                    process_units.extend([mixer, self._map_pump(yaml_pump_pipeline, yaml_process_unit), splitter])
+                    process_units.extend([mixer, self._map_pump(yaml_process_unit), splitter])
                     match yaml_constraint.pressure_control:
                         case YamlPumpPressureControl.DOWNSTREAM_CHOKE:
                             choke = TimeSeriesChokeProcessUnit()
@@ -175,21 +175,14 @@ class PumpSimulationMapper:
         )
         return pump_pipeline, controls, configurations
 
-    def _map_pump(
-        self, yaml_pump_pipeline: YamlPumpPipeline, yaml_pump_unit: YamlPumpProcessUnit
-    ) -> TimeSeriesPumpProcessUnit:
-        pump_equipment_id = self._pump_equipment_ids.get(yaml_pump_unit.pump)
-        if pump_equipment_id is None:
-            raise EcalcValidationException(
-                f"Pump '{yaml_pump_unit.pump}' in pump pipeline '{yaml_pump_pipeline.name}' is not defined in PUMPS."
-            )
+    def _map_pump(self, yaml_pump_unit: YamlPumpProcessUnit) -> TimeSeriesPumpProcessUnit:
         if not isinstance(yaml_pump_unit.model, YamlPumpModel):
             raise EcalcValidationException(
                 f"MODEL '{yaml_pump_unit.model}' of pump '{yaml_pump_unit.pump}' is not a pump model."
             )
         return TimeSeriesPumpProcessUnit(
             pump_chart=self._map_pump_chart(yaml_pump_unit.model.chart),
-            pump_equipment_id=pump_equipment_id,
+            pump_equipment_id=self._pump_equipment_ids[yaml_pump_unit.pump],
             minimum_flow_rate_m3_per_hour=yaml_pump_unit.model.minimum_flow_rate,
         )
 

@@ -138,6 +138,14 @@ def _shaft_name(train_number: int) -> str:
     return f"export_shaft_{train_number}"
 
 
+def _pump_shaft_name(pump: str) -> str:
+    return f"{pump}_shaft"
+
+
+def _pump_motor_name(pump: str) -> str:
+    return f"{pump}_motor"
+
+
 def _compressor_name(train_number: int, compressor_number: int) -> str:
     return f"{_train_name(train_number)}_compressor{compressor_number}"
 
@@ -213,7 +221,7 @@ def _shafts() -> list[YamlShaft]:
             compressors=[_compressor_name(train_number, number) for number in _compressor_numbers()],
         )
         for train_number in _train_numbers()
-    ]
+    ] + [YamlShaft(name=_pump_shaft_name(pump), pumps=[pump]) for pump in PUMP_NAMES]
 
 
 def _compressors() -> list[YamlCompressor]:
@@ -492,9 +500,14 @@ def _gas_turbine(name: str, input: str, changes: list[YamlCombustionEngineModelC
     )
 
 
-def _electrical_motor(name: str, input: str):
+def _electrical_motor(name: str, input: str, capacity: float = 5):
     return (
-        YamlElectricalMotorBuilder().with_name(name).with_input(input).with_efficiency(0.95).with_capacity(5).validate()
+        YamlElectricalMotorBuilder()
+        .with_name(name)
+        .with_input(input)
+        .with_efficiency(0.98)
+        .with_capacity(capacity)
+        .validate()
     )
 
 
@@ -520,6 +533,18 @@ def _export_turbine_changes() -> list[YamlCombustionEngineModelChange]:
         .with_change_type(YamlEnergyUnitChangeType.REBUNDLE)
         .with_ref(EXPORT_TURBINE_UPGRADE_EVENT)
         .validate()
+    ]
+
+
+def _pump_drive_units():
+    """An electrical motor on the main bus and a drive train for each pump. The pumps need up to 7 MW of shaft power."""
+    return [
+        unit
+        for pump in PUMP_NAMES
+        for unit in (
+            _electrical_motor(_pump_motor_name(pump), MAIN_BUS, capacity=8),
+            _drive_train(_pump_motor_name(pump), _pump_shaft_name(pump)),
+        )
     ]
 
 
@@ -590,13 +615,14 @@ def _energy_units():
         ),
         YamlElectricalConsumerBuilder().with_name("base_load").with_input(MAIN_BUS).with_load(5).validate(),
         YamlElectricalConsumerBuilder()
-        .with_name("water_injection_pump")
+        .with_name("seawater_lift_pump")
         .with_input(MAIN_BUS)
         .with_load_curve(
             curve={"variable": [0, 15000, 30000], "power": [0.0, 2.2, 4.5]},
             variable="$var.water_injection_rate",
         )
         .validate(),
+        *_pump_drive_units(),
         _electrical_motor("sampled_el_motor", MAIN_BUS),
         _sampled_compressor(
             "sampled_el_motor",

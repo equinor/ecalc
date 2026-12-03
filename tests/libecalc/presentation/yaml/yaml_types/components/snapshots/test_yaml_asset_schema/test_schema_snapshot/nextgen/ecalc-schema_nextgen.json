@@ -798,7 +798,7 @@
                 },
                 "SHAFT": {
                     "$ref": "#/$defs/ShaftReference",
-                    "description": "Reference to a shaft in SHAFTS. The compressors on the shaft determine shaft power demand.",
+                    "description": "Reference to a shaft in SHAFTS. The compressors or the pump on the shaft determine shaft power demand.",
                     "title": "SHAFT"
                 },
                 "TYPE": {
@@ -3112,7 +3112,7 @@
             "additionalProperties": false,
             "properties": {
                 "COMPRESSORS": {
-                    "description": "Names of the compressors in COMPRESSORS that sit on this shaft and run at its speed. A compressor placed in a process pipeline must be on a shaft. A DRIVE_TRAIN on this shaft drives all of them.",
+                    "description": "Names of the compressors in COMPRESSORS that sit on this shaft and run at its speed. A compressor placed in a process pipeline must be on a shaft. A DRIVE_TRAIN on this shaft drives all of them. A shaft with compressors holds no pump.",
                     "items": {
                         "$ref": "#/$defs/CompressorReference"
                     },
@@ -3124,6 +3124,14 @@
                     "pattern": "^[A-Z\u00c6\u00d8\u00c5a-z\u00e6\u00f8\u00e5\\d_/\\- ]*$",
                     "title": "NAME",
                     "type": "string"
+                },
+                "PUMPS": {
+                    "description": "Name of the pump in PUMPS that sits on this shaft. A shaft with a pump holds that pump only. A pump placed in a pump pipeline must be on a shaft. A DRIVE_TRAIN on this shaft drives the pump.",
+                    "items": {
+                        "$ref": "#/$defs/PumpReference"
+                    },
+                    "title": "PUMPS",
+                    "type": "array"
                 }
             },
             "required": [
@@ -3518,7 +3526,7 @@
             "type": "array"
         },
         "PUMPS": {
-            "description": "Defines the physical pumps in the model. Pump process units in PUMP_PIPELINES refer to a pump by name with PUMP.",
+            "description": "Defines the physical pumps in the model. Pump process units in PUMP_PIPELINES and shafts in SHAFTS refer to a pump by name with PUMP and PUMPS.",
             "items": {
                 "$ref": "#/$defs/YamlPump"
             },
@@ -3542,7 +3550,7 @@
             "type": "array"
         },
         "SHAFTS": {
-            "description": "Defines named shafts representing mechanical connections between drivers and driven equipment.",
+            "description": "Defines named shafts representing mechanical connections between drivers and driven equipment. A shaft holds compressors or one pump.",
             "items": {
                 "$ref": "#/$defs/YamlShaft"
             },

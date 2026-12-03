@@ -32,6 +32,7 @@ from libecalc.presentation.yaml.yaml_types.pump.yaml_pump_simulation import (
 )
 from libecalc.presentation.yaml.yaml_types.yaml_data_or_file import YamlFile
 from libecalc.presentation.yaml.yaml_types.yaml_pump import PumpReference, YamlPump
+from libecalc.presentation.yaml.yaml_types.yaml_shaft import YamlShaft
 from libecalc.process.chart import ChartCurve
 from libecalc.testing.process_builders import YamlPressureDropperBuilder
 from libecalc.testing.pump_test_data import DENSITY_KG_PER_M3, MAXIMUM_SPEED_CURVE, MINIMUM_SPEED_CURVE
@@ -357,3 +358,9 @@ class YamlPumpSimulationBuilder(Builder[YamlPumpSimulation]):
         self.with_pipeline(pipeline)
         self.stream_distribution = YamlPumpIndividualStreamDistributionBuilder().with_test_data().validate()
         return self
+
+
+def shafts_for_pumps(*pump_pipelines: YamlPumpPipeline) -> list[YamlShaft]:
+    """A SHAFTS entry for every pump placed in the given pump pipelines, each pump on its own shaft."""
+    pumps = dict.fromkeys(pump for pump_pipeline in pump_pipelines for pump in pump_pipeline.pumps)
+    return [YamlShaft(name=f"{pump}_shaft", pumps=[pump]) for pump in pumps]

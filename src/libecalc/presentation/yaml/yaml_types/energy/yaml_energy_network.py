@@ -623,7 +623,8 @@ class YamlDriveTrain(YamlBase):
         ShaftReference,
         Field(
             title="SHAFT",
-            description="Reference to a shaft in SHAFTS. The compressors on the shaft determine shaft power demand.",
+            description="Reference to a shaft in SHAFTS. The compressors or the pump on the shaft determine shaft power "
+            "demand.",
         ),
     ]
     mechanical_efficiencies: Annotated[

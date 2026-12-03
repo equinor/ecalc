@@ -14,6 +14,8 @@ _SHAFT_PREFIX = "shaft_"
 _DRIVE_TRAIN_PREFIX = "drive_train_"
 _COMPRESSOR_PREFIX = "compressor_"
 _PIPELINE_PREFIX = "pipeline_"
+_PUMP_PREFIX = "pump_unit_"
+_PUMP_PIPELINE_PREFIX = "pump_pipeline_"
 _PROCESS_CLASS = "process"
 _PROCESS_CLASS_DEFINITION = f"classDef {_PROCESS_CLASS} fill:#fde8c8,stroke:#d98a00,color:#000"
 
@@ -62,6 +64,7 @@ def energy_network_to_mermaid(model: YamlNextgenAsset) -> str:
     drive_trains = [unit for unit in network.units if isinstance(unit, YamlDriveTrain)]
     shaft_names = list(dict.fromkeys(drive_train.shaft for drive_train in drive_trains))
     shaft_compressors = {shaft.name: shaft.compressors or [] for shaft in model.shafts or []}
+    shaft_pumps = {shaft.name: shaft.pumps for shaft in model.shafts or []}
     for shaft_name in shaft_names:
         lines.append(f'    {_node_identifier(shaft_name, _SHAFT_PREFIX)}[/"{_label(shaft_name, "SHAFT")}"/]')
 
@@ -89,6 +92,24 @@ def energy_network_to_mermaid(model: YamlNextgenAsset) -> str:
         process_nodes.append(identifier)
         lines.append(f'    {identifier}[["{_label(pipeline_name, "PROCESS_PIPELINE")}"]]')
 
+    pipeline_pumps = {pump_pipeline.name: pump_pipeline.pumps for pump_pipeline in model.pump_pipelines}
+    process_pumps = list(
+        dict.fromkeys(
+            [
+                *(pump for shaft_name in shaft_names for pump in shaft_pumps.get(shaft_name, [])),
+                *(pump for pumps in pipeline_pumps.values() for pump in pumps),
+            ]
+        )
+    )
+    for pump in process_pumps:
+        identifier = _node_identifier(pump, _PUMP_PREFIX)
+        process_nodes.append(identifier)
+        lines.append(f'    {identifier}[["{_label(pump, "PUMP")}"]]')
+    for pump_pipeline_name in pipeline_pumps:
+        identifier = _node_identifier(pump_pipeline_name, _PUMP_PIPELINE_PREFIX)
+        process_nodes.append(identifier)
+        lines.append(f'    {identifier}[["{_label(pump_pipeline_name, "PUMP_PIPELINE")}"]]')
+
     for unit in network.units:
         for input_name in get_input_names(unit):
             lines.append(f"    {_node_identifier(input_name)} --> {_unit_identifier(unit)}")
@@ -106,6 +127,19 @@ def energy_network_to_mermaid(model: YamlNextgenAsset) -> str:
         for compressor in compressors:
             lines.append(
                 f"    {_node_identifier(compressor, _COMPRESSOR_PREFIX)} --> {_node_identifier(pipeline_name, _PIPELINE_PREFIX)}"
+            )
+
+    for shaft_name in shaft_names:
+        for pump in shaft_pumps.get(shaft_name, []):
+            lines.append(
+                f"    {_node_identifier(shaft_name, _SHAFT_PREFIX)} --> {_node_identifier(pump, _PUMP_PREFIX)}"
+            )
+
+    for pump_pipeline_name, pumps in pipeline_pumps.items():
+        for pump in pumps:
+            lines.append(
+                f"    {_node_identifier(pump, _PUMP_PREFIX)} --> "
+                f"{_node_identifier(pump_pipeline_name, _PUMP_PIPELINE_PREFIX)}"
             )
 
     if process_nodes:
