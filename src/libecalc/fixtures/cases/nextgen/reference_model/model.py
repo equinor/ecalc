@@ -20,6 +20,7 @@ from libecalc.presentation.yaml.yaml_types.models.yaml_compressor_chart import (
     YamlRateUnits,
     YamlUnits,
 )
+from libecalc.presentation.yaml.yaml_types.models.yaml_fluid import YamlEosModel, YamlPredefinedFluidType
 from libecalc.presentation.yaml.yaml_types.process.yaml_process_pipeline import (
     PipelineEventAction,
     PipelineEventChangeType,
@@ -31,7 +32,7 @@ from libecalc.presentation.yaml.yaml_types.process.yaml_stream_distribution impo
 from libecalc.presentation.yaml.yaml_types.pump.yaml_liquid_stream import YamlLiquidStreamRateUnit
 from libecalc.presentation.yaml.yaml_types.pump.yaml_pump_pipeline import YamlPumpPipeline
 from libecalc.presentation.yaml.yaml_types.pump.yaml_pump_simulation import YamlPumpPressureControl
-from libecalc.presentation.yaml.yaml_types.streams.yaml_inlet_stream import YamlStreamRateUnit
+from libecalc.presentation.yaml.yaml_types.streams.yaml_inlet_stream import YamlInletStreamRate, YamlStreamRateUnit
 from libecalc.presentation.yaml.yaml_types.time_series.yaml_time_series import YamlTimeSeriesCollection
 from libecalc.presentation.yaml.yaml_types.yaml_compressor import YamlCompressor
 from libecalc.presentation.yaml.yaml_types.yaml_pump import YamlPump
@@ -72,10 +73,12 @@ from libecalc.testing.process_builders import (
     YamlInletStreamBuilder,
     YamlInletStreamRateBuilder,
     YamlLiquidRemoverBuilder,
+    YamlMixerBuilder,
     YamlPredefinedFluidDefinitionBuilder,
     YamlPressureDropperBuilder,
     YamlProcessPipelineBuilder,
     YamlProcessSimulationBuilder,
+    YamlSplitterBuilder,
     YamlTemperatureSetterBuilder,
     YamlTimelineBuilder,
     YamlTimelineEventBuilder,
@@ -128,6 +131,7 @@ EXPORT_TRAIN_ALIASES = [
 ]
 
 SAMPLED_COMPRESSOR_RATE = "sampled_compressor_rate"
+SIDESTREAM_RATE = 5000
 
 
 def _train_name(train_number: int) -> str:
@@ -147,7 +151,7 @@ def _pump_motor_name(pump: str) -> str:
 
 
 def _compressor_name(train_number: int, compressor_number: int) -> str:
-    return f"{_train_name(train_number)}_compressor{compressor_number}"
+    return f"export_train_{train_number}_compressor{compressor_number}"
 
 
 def _train_numbers() -> range:
@@ -380,6 +384,38 @@ def _export_train_changes(train_number: int) -> list[YamlPipelineChange]:
     ]
 
 
+def _sidestream_rate() -> YamlInletStreamRate:
+    return (
+        YamlInletStreamRateBuilder()
+        .with_value(SIDESTREAM_RATE)
+        .with_unit(YamlStreamRateUnit.SM3_PER_DAY)
+        .with_type(RateType.STREAM_DAY)
+        .validate()
+    )
+
+
+def _splitter():
+    return YamlSplitterBuilder().with_offtake_rate(_sidestream_rate()).validate()
+
+
+def _mixer():
+    sidestream = (
+        YamlInletStreamBuilder()
+        .with_name("SidestreamDefault")
+        .with_fluid(
+            YamlPredefinedFluidDefinitionBuilder()
+            .with_eos_model(YamlEosModel.SRK)
+            .with_gas_type(YamlPredefinedFluidType.MEDIUM)
+            .validate()
+        )
+        .with_temperature(30.0)
+        .with_pressure(20.0)
+        .with_rate(_sidestream_rate())
+        .validate()
+    )
+    return YamlMixerBuilder().with_sidestream(sidestream).validate()
+
+
 def _export_train(train_number: int, changes: list[YamlPipelineChange] | None = None) -> YamlProcessPipeline:
     builder = YamlProcessPipelineBuilder().with_name(_train_name(train_number))
     for number in _compressor_numbers():
@@ -389,6 +425,8 @@ def _export_train(train_number: int, changes: list[YamlPipelineChange] | None = 
             .with_item(YamlLiquidRemoverBuilder().validate())
             .with_compressor_item(compressor=_compressor_name(train_number, number), model=COMPRESSOR_MODEL_A)
         )
+        if train_number == 1 and number == 1:
+            builder = builder.with_item(_splitter()).with_item(_mixer())
     if changes:
         builder = builder.with_changes(changes)
     return builder.validate()
