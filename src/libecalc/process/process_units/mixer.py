@@ -31,4 +31,6 @@ class Mixer(ProcessUnit):
     def propagate_stream(self, inlet_stream: FluidStream) -> FluidStream:
         if self._external_stream is None:
             raise ValueError("Mixer has no external stream set; call set_stream() before propagating.")
+        if self._external_stream.mass_rate_kg_per_h == 0.0:
+            return inlet_stream
         return self._mixer.mix_streams([inlet_stream, self._external_stream])

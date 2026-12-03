@@ -1,9 +1,11 @@
+import math
 from typing import Final
 
 from libecalc.process.fluid_stream.fluid_service import FluidService
 from libecalc.process.fluid_stream.fluid_stream import FluidStream
 from libecalc.process.process_pipeline.process_error import OfftakeExceedsInletError
 from libecalc.process.process_pipeline.process_unit import ProcessUnit, ProcessUnitId
+from libecalc.process.tolerances import OFFTAKE_RATE_RELATIVE_TOLERANCE
 
 
 class Splitter(ProcessUnit):
@@ -29,13 +31,16 @@ class Splitter(ProcessUnit):
         return self._rate
 
     def propagate_stream(self, inlet_stream: FluidStream) -> FluidStream:
-        remaining_rate = inlet_stream.standard_rate_sm3_per_day - self._rate
+        available_rate = inlet_stream.standard_rate_sm3_per_day
+        remaining_rate = available_rate - self._rate
         if remaining_rate < 0.0:
-            raise OfftakeExceedsInletError(
-                process_unit_id=self._id,
-                available_rate=inlet_stream.standard_rate_sm3_per_day,
-                offtake_rate=self._rate,
-            )
+            if not math.isclose(self._rate, available_rate, rel_tol=OFFTAKE_RATE_RELATIVE_TOLERANCE):
+                raise OfftakeExceedsInletError(
+                    process_unit_id=self._id,
+                    available_rate=available_rate,
+                    offtake_rate=self._rate,
+                )
+            remaining_rate = 0.0
         return self._fluid_service.create_stream_from_standard_rate(
             fluid_model=inlet_stream.fluid_model,
             pressure_bara=inlet_stream.pressure_bara,

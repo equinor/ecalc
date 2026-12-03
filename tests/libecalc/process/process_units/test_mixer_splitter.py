@@ -1,6 +1,7 @@
 import pytest
 
 from ecalc_neqsim_wrapper.thermo import STANDARD_TEMPERATURE_KELVIN
+from libecalc.process.process_pipeline.process_error import OfftakeExceedsInletError
 from libecalc.process.process_units.mixer import Mixer
 from libecalc.process.process_units.splitter import Splitter
 
@@ -70,6 +71,21 @@ def test_mixer_raises_when_no_stream_set(fluid_service, inlet_stream):
         mixer.propagate_stream(inlet_stream)
 
 
+def test_mixer_with_no_flow_in_either_stream_gives_empty_stream(fluid_service, fluid_model_medium):
+    empty_inlet_stream = fluid_service.create_stream_from_standard_rate(
+        fluid_model=fluid_model_medium,
+        pressure_bara=50.0,
+        temperature_kelvin=STANDARD_TEMPERATURE_KELVIN,
+        standard_rate_m3_per_day=0.0,
+    )
+    mixer = Mixer(fluid_service=fluid_service)
+    mixer.set_stream(empty_inlet_stream)
+
+    outlet = mixer.propagate_stream(empty_inlet_stream)
+
+    assert outlet.standard_rate_sm3_per_day == 0.0
+
+
 def test_mixer_stream_can_be_updated(fluid_service, inlet_stream, sidestream, fluid_model_medium):
     """set_stream replaces the previous external stream."""
     larger_sidestream = fluid_service.create_stream_from_standard_rate(
@@ -118,6 +134,21 @@ def test_splitter_zero_rate_is_passthrough(fluid_service, inlet_stream):
     outlet = splitter.propagate_stream(inlet_stream)
 
     assert outlet.standard_rate_sm3_per_day == pytest.approx(inlet_stream.standard_rate_sm3_per_day, rel=1e-3)
+
+
+def test_splitter_offtake_of_whole_stream_with_rounding_error_gives_empty_stream(fluid_service, inlet_stream):
+    splitter = Splitter(fluid_service=fluid_service, rate=inlet_stream.standard_rate_sm3_per_day * (1 + 1e-12))
+
+    outlet = splitter.propagate_stream(inlet_stream)
+
+    assert outlet.standard_rate_sm3_per_day == 0.0
+
+
+def test_splitter_raises_when_offtake_exceeds_inlet(fluid_service, inlet_stream):
+    splitter = Splitter(fluid_service=fluid_service, rate=inlet_stream.standard_rate_sm3_per_day * 1.001)
+
+    with pytest.raises(OfftakeExceedsInletError):
+        splitter.propagate_stream(inlet_stream)
 
 
 def test_splitter_rate_can_be_updated(fluid_service, inlet_stream):
