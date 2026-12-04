@@ -25,7 +25,7 @@
         "SETTINGS",
         "RATE_FRACTIONS"
       ],
-      "description": "A map keyed by process pipeline name instead of a list in the order of TARGETS. There must be one entry per target. Example: RATE_FRACTIONS: {line_a: 0.5, line_b: 0.5}."
+      "description": "A map keyed by process pipeline name instead of a list in the order of TARGETS. There must be one entry per target."
     },
     {
       "kind": "changed",
@@ -43,7 +43,7 @@
         "PROCESS_SIMULATIONS",
         "TARGETS"
       ],
-      "description": "A map keyed by process pipeline name instead of a list. Each target holds its CONSTRAINTS. Example: TARGETS: {line_a: {CONSTRAINTS: [...]}}."
+      "description": "A map keyed by process pipeline name instead of a list. Each target holds its CONSTRAINTS."
     },
     {
       "kind": "changed",
@@ -75,7 +75,7 @@
         "SETTINGS",
         "RATE_FRACTIONS"
       ],
-      "description": "A map keyed by pump pipeline name instead of a list in the order of TARGETS. There must be one entry per target. Example: RATE_FRACTIONS: {line_a: 0.5, line_b: 0.5}."
+      "description": "A map keyed by pump pipeline name instead of a list in the order of TARGETS. There must be one entry per target."
     },
     {
       "kind": "changed",
@@ -93,7 +93,7 @@
         "PUMP_SIMULATIONS",
         "TARGETS"
       ],
-      "description": "A map keyed by pump pipeline name instead of a list. Each target holds its CONSTRAINTS. Example: TARGETS: {line_a: {CONSTRAINTS: [...]}}."
+      "description": "A map keyed by pump pipeline name instead of a list. Each target holds its CONSTRAINTS."
     },
     {
       "kind": "removed",
