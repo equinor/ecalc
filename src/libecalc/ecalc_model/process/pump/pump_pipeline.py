@@ -1,8 +1,12 @@
+import datetime
 from collections.abc import Sequence
+from enum import StrEnum
 from itertools import pairwise
 from typing import Final, Self
 
+from libecalc.common.ddd import value_object
 from libecalc.common.ddd.entity import Entity
+from libecalc.common.errors.exceptions import EcalcError
 from libecalc.common.time_utils import Period
 from libecalc.common.utils.ecalc_uuid import ecalc_id_generator
 from libecalc.ecalc_model.process.process_pipeline import ProcessUnitConnection
@@ -20,6 +24,26 @@ from libecalc.ecalc_model.validation import (
     require_unique,
 )
 from libecalc.process.process_pipeline.process_pipeline import ProcessPipelineId
+from libecalc.process.process_pipeline.process_unit import ProcessUnitId
+
+
+class PumpPipelineEventAction(StrEnum):
+    CHANGE = "CHANGE"
+
+
+class PumpPipelineEventChangeType(StrEnum):
+    REBUNDLE = "REBUNDLE"
+
+
+@value_object
+class PumpPipelineEvent:
+    """Describes a change to a pump process unit in a pipeline, e.g. a pump rebundle."""
+
+    action: PumpPipelineEventAction
+    change_target: ProcessUnitId
+    change_to: TimeSeriesProcessUnit
+    change_type: PumpPipelineEventChangeType
+    change_time: datetime.datetime
 
 
 class PumpPipeline(Entity[ProcessPipelineId]):
@@ -31,6 +55,7 @@ class PumpPipeline(Entity[ProcessPipelineId]):
         process_pipeline_id: ProcessPipelineId | None = None,
         process_unit_connections: Sequence[ProcessUnitConnection] | None = None,
         recirculation_loops: Sequence[LiquidRecirculationLoop] | None = None,
+        events: Sequence[PumpPipelineEvent] | None = None,
     ):
         require_name(name, "Pump pipeline")
         subject = f"Pump pipeline '{name}'"
@@ -46,6 +71,7 @@ class PumpPipeline(Entity[ProcessPipelineId]):
         )
         self._recirculation_loops: Final[tuple[LiquidRecirculationLoop, ...]] = tuple(recirculation_loops or ())
         PumpPipeline._validate_recirculation_loops(self._process_units, self._recirculation_loops, subject)
+        self._events: Sequence[PumpPipelineEvent] = PumpPipeline._filter_events(events, self._process_periods)
         self._id: Final[ProcessPipelineId] = process_pipeline_id or PumpPipeline._create_id()
 
     @staticmethod
@@ -138,6 +164,25 @@ class PumpPipeline(Entity[ProcessPipelineId]):
 
     def get_recirculation_loops(self) -> Sequence[LiquidRecirculationLoop]:
         return self._recirculation_loops
+
+    def get_events(self) -> Sequence[PumpPipelineEvent]:
+        return self._events
+
+    @staticmethod
+    def _filter_events(
+        events: Sequence[PumpPipelineEvent] | None, process_periods: list[Period]
+    ) -> list[PumpPipelineEvent]:
+        if events is None:
+            return []
+        start_times = [period.start for period in process_periods]
+        filtered_events = []
+        for event in events:
+            if process_periods[0].start <= event.change_time < process_periods[-1].end:
+                if event.change_time not in start_times:
+                    # Error if event is within defined periods but the exact date does not match process periods
+                    raise EcalcError(title="Invalid event", message="Event change time must match a time step.")
+                filtered_events.append(event)
+        return filtered_events
 
     def __str__(self):
         return f"PumpPipeline(process_pipeline_id={self._id}, name={self._name}, process_units={self._process_units})"

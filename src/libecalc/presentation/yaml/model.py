@@ -318,6 +318,7 @@ class YamlModel:
             references=reference_objects,
             resources=context.facility_resources,
             pump_equipment_ids=self._get_pump_equipment_ids(),
+            timeline_event_service=context.timeline_event_service,
         )
         with self._simulation_errors(yaml_keys):
             return mapper.map_pump_simulation(yaml_pump_simulation)

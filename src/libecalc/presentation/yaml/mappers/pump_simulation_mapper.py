@@ -20,7 +20,12 @@ from libecalc.ecalc_model.process.process_units import (
     TimeSeriesPumpProcessUnit,
 )
 from libecalc.ecalc_model.process.pump.liquid_recirculation_loop import LiquidRecirculationLoop
-from libecalc.ecalc_model.process.pump.pump_pipeline import PumpPipeline
+from libecalc.ecalc_model.process.pump.pump_pipeline import (
+    PumpPipeline,
+    PumpPipelineEvent,
+    PumpPipelineEventAction,
+    PumpPipelineEventChangeType,
+)
 from libecalc.ecalc_model.process.pump.pump_problems import validate_pump_problems
 from libecalc.ecalc_model.process.pump.pump_simulation import (
     PumpCommonStreamDistributionConfig,
@@ -33,6 +38,7 @@ from libecalc.ecalc_model.process.pump.pump_simulation import (
 )
 from libecalc.ecalc_model.process.pump.time_series_liquid_stream import TimeSeriesLiquidStream
 from libecalc.ecalc_model.time_series_configuration import TimeSeriesPressureDropperConfiguration
+from libecalc.ecalc_model.timeline_event import TimelineEventService
 from libecalc.expression.expression import ExpressionType
 from libecalc.presentation.yaml.domain.expression_time_series_flow_rate import ExpressionTimeSeriesFlowRate
 from libecalc.presentation.yaml.domain.time_series_expression import TimeSeriesExpression
@@ -77,11 +83,13 @@ class PumpSimulationMapper:
         references: Mapping[InstanceReference, Any],
         resources: Resources,
         pump_equipment_ids: Mapping[PumpReference, EquipmentId],
+        timeline_event_service: TimelineEventService,
     ):
         self._expression_evaluator = expression_evaluator
         self._references = references
         self._resources = resources
         self._pump_equipment_ids = pump_equipment_ids
+        self._timeline_event_service = timeline_event_service
 
     def map_pump_simulation(
         self, yaml_pump_simulation: YamlPumpSimulation
@@ -134,6 +142,7 @@ class PumpSimulationMapper:
         recirculation_loops: list[LiquidRecirculationLoop] = []
         controls: list[_PumpControl] = []
         configurations: PumpProcessConfigurations = {}
+        pump_unit_by_name: dict[PumpReference, TimeSeriesPumpProcessUnit] = {}
 
         for yaml_process_unit in yaml_pump_pipeline.process_units:
             match yaml_process_unit:
@@ -141,7 +150,9 @@ class PumpSimulationMapper:
                     yaml_constraint = constraint_by_pump[yaml_process_unit.pump]
                     mixer = TimeSeriesDirectMixerProcessUnit()
                     splitter = TimeSeriesDirectSplitterProcessUnit()
-                    process_units.extend([mixer, self._map_pump(yaml_process_unit), splitter])
+                    pump_unit = self._map_pump(yaml_process_unit)
+                    pump_unit_by_name[yaml_process_unit.pump] = pump_unit
+                    process_units.extend([mixer, pump_unit, splitter])
                     match yaml_constraint.pressure_control:
                         case YamlPumpPressureControl.DOWNSTREAM_CHOKE:
                             choke = TimeSeriesChokeProcessUnit()
@@ -166,14 +177,54 @@ class PumpSimulationMapper:
                 case _:
                     assert_never(yaml_process_unit)
 
+        pipeline_events = self._validate_and_map_pipeline_events(yaml_pump_pipeline, pump_unit_by_name)
+
         process_units.append(TimeSeriesOutletProcessUnit())
         pump_pipeline = PumpPipeline(
             name=yaml_pump_pipeline.name,
             process_units=process_units,
+            events=pipeline_events,
             process_periods=self._expression_evaluator.get_periods().periods,
             recirculation_loops=recirculation_loops,
         )
         return pump_pipeline, controls, configurations
+
+    def _validate_and_map_pipeline_events(
+        self,
+        yaml_pipeline: YamlPumpPipeline,
+        pump_unit_by_name: Mapping[PumpReference, TimeSeriesPumpProcessUnit],
+    ) -> list[PumpPipelineEvent]:
+        """Validate the pipeline's CHANGES and map them to domain pipeline events."""
+        events: list[PumpPipelineEvent] = []
+
+        for yaml_change in yaml_pipeline.changes:
+            timeline_event = self._timeline_event_service.get_event_by_reference(yaml_change.ref)
+            change_target_unit = pump_unit_by_name[yaml_change.change_target]
+            match yaml_change.change_to:
+                case YamlPumpModel():
+                    # Same pump after the rebundle, so the new model keeps its process unit id and equipment.
+                    change_to_unit = TimeSeriesPumpProcessUnit(
+                        pump_chart=self._map_pump_chart(yaml_change.change_to.chart),
+                        pump_equipment_id=change_target_unit.pump_equipment_id,
+                        minimum_flow_rate_m3_per_hour=yaml_change.change_to.minimum_flow_rate,
+                        process_unit_id=change_target_unit.get_id(),
+                    )
+                case _:
+                    raise EcalcValidationException(
+                        f"Pipeline change CHANGE_TO '{yaml_change.change_to}' is not a pump model."
+                    )
+
+            events.append(
+                PumpPipelineEvent(
+                    action=PumpPipelineEventAction(yaml_change.type.value),
+                    change_target=change_target_unit.get_id(),
+                    change_to=change_to_unit,
+                    change_type=PumpPipelineEventChangeType(yaml_change.change_type.value),
+                    change_time=timeline_event.from_when,
+                )
+            )
+
+        return events
 
     def _map_pump(self, yaml_pump_unit: YamlPumpProcessUnit) -> TimeSeriesPumpProcessUnit:
         if not isinstance(yaml_pump_unit.model, YamlPumpModel):
