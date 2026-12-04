@@ -11,14 +11,16 @@ from libecalc.presentation.yaml.yaml_types.process.yaml_stream_distribution impo
     YamlCommonStreamDistribution,
     YamlIndividualStreamDistribution,
     YamlStreamDistribution,
+    validate_keys_match_targets,
 )
+from libecalc.presentation.yaml.yaml_types.yaml_compressor import CompressorReference
 from libecalc.process.process_solver.anti_surge.anti_surge_strategy import AntiSurgeType
 from libecalc.process.process_solver.pressure_control.pressure_control_strategy import PressureControlType
 
 
 class YamlProcessConstraint(YamlBase):
     process_unit: Annotated[
-        InstanceReference | None,
+        CompressorReference | None,
         Field(
             title="PROCESS_UNIT",
             description="The COMPRESSOR of a compressor process unit in this pipeline. The pipeline is split after "
@@ -48,42 +50,42 @@ class YamlProcessConstraint(YamlBase):
     ]
 
 
-class YamlProcessSimulation(YamlBase):
-    name: str
-    targets: Annotated[
-        list[InstanceReference],
-        Field(title="TARGETS"),
-    ]
-    stream_distribution: YamlStreamDistribution
+class YamlProcessTarget(YamlBase):
     constraints: Annotated[
-        dict[InstanceReference, list[YamlProcessConstraint]],
+        list[YamlProcessConstraint],
         Field(
             title="CONSTRAINTS",
-            description="Constraints per target. Key is pipeline name, value is list of constraints.",
+            description="Constraints for this process pipeline.",
         ),
     ]
 
+
+class YamlProcessSimulation(YamlBase):
+    name: str
+    targets: Annotated[
+        dict[InstanceReference, YamlProcessTarget],
+        Field(
+            title="TARGETS",
+            description="The process pipelines in PROCESS_PIPELINES to simulate together. Key is the pipeline name.",
+        ),
+    ]
+    stream_distribution: YamlStreamDistribution
+
     @model_validator(mode="after")
     def validate_stream_distribution(self):
-        number_of_targets = len(self.targets)
-
         match self.stream_distribution:
             case YamlCommonStreamDistribution():
                 for setting_number, setting in enumerate(self.stream_distribution.settings, start=1):
-                    number_of_rate_fractions = len(setting.rate_fractions)
-                    if number_of_rate_fractions != number_of_targets:
-                        raise ValueError(
-                            f"Expected {number_of_targets} RATE_FRACTIONS in common stream setting "
-                            f"{setting_number}, got {number_of_rate_fractions}. "
-                            "Each setting must specify one rate fraction per process simulation target."
-                        )
-            case YamlIndividualStreamDistribution():
-                number_of_inlet_streams = len(self.stream_distribution.inlet_streams)
-                if number_of_inlet_streams != number_of_targets:
-                    raise ValueError(
-                        f"Expected {number_of_targets} INLET_STREAMS for the process simulation targets, "
-                        f"got {number_of_inlet_streams}. "
-                        "Specify one inlet stream per target."
+                    validate_keys_match_targets(
+                        keys=setting.rate_fractions,
+                        targets=self.targets,
+                        subject=f"RATE_FRACTIONS in common stream setting {setting_number}",
                     )
+            case YamlIndividualStreamDistribution():
+                validate_keys_match_targets(
+                    keys=self.stream_distribution.inlet_streams,
+                    targets=self.targets,
+                    subject="INLET_STREAMS",
+                )
 
         return self

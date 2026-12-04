@@ -46,7 +46,9 @@ def test_yaml_mixer_maps_to_runnable_pipeline(process_simulation_mapper_factory,
         YamlProcessSimulationBuilder()
         .with_name("mixer_test")
         .with_pipeline(yaml_pipeline)
-        .with_stream_distribution(YamlIndividualStreamDistributionBuilder().with_test_data().validate())
+        .with_stream_distribution(
+            YamlIndividualStreamDistributionBuilder().with_test_data(yaml_pipeline.name).validate()
+        )
     )
     yaml_simulation = builder.validate()
 

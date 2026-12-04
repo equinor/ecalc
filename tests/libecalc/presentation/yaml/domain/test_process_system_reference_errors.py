@@ -34,7 +34,7 @@ def _get_process_simulations(yaml_model_factory, pipeline: YamlProcessPipeline):
         YamlProcessSimulationBuilder()
         .with_name("my_sim")
         .with_pipeline(pipeline)
-        .with_stream_distribution(YamlCommonStreamDistributionBuilder().with_test_data().validate())
+        .with_stream_distribution(YamlCommonStreamDistributionBuilder().with_test_data(pipeline.name).validate())
         .validate()
     )
     asset = (

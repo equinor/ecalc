@@ -40,7 +40,7 @@ def _asset(mechanical_efficiencies: dict[str, YamlExpressionType]) -> YamlNextge
         YamlProcessSimulationBuilder()
         .with_name("export_simulation")
         .with_pipeline(pipeline)
-        .with_stream_distribution(YamlIndividualStreamDistributionBuilder().with_test_data().validate())
+        .with_stream_distribution(YamlIndividualStreamDistributionBuilder().with_test_data(pipeline.name).validate())
         .validate()
     )
     turbine_model = YamlTurbineDefinition(

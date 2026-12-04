@@ -41,7 +41,7 @@ def test_yaml_splitter_maps_to_runnable_pipeline(process_simulation_mapper_facto
         YamlProcessSimulationBuilder()
         .with_name("splitter_test")
         .with_pipeline(yaml_pipeline)
-        .with_stream_distribution(YamlCommonStreamDistributionBuilder().with_test_data().validate())
+        .with_stream_distribution(YamlCommonStreamDistributionBuilder().with_test_data(yaml_pipeline.name).validate())
     )
     yaml_simulation = builder.validate()
 

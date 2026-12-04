@@ -33,6 +33,7 @@ from libecalc.presentation.yaml.yaml_types.process.yaml_process_references impor
 from libecalc.presentation.yaml.yaml_types.process.yaml_process_simulation import (
     YamlProcessConstraint,
     YamlProcessSimulation,
+    YamlProcessTarget,
 )
 from libecalc.presentation.yaml.yaml_types.process.yaml_process_units import (
     YamlCompressorChart,
@@ -435,14 +436,14 @@ class YamlInletStreamBuilder(Builder[YamlInletStream]):
 class YamlIndividualStreamDistributionBuilder(Builder[YamlIndividualStreamDistribution]):
     def __init__(self):
         self.method = "INDIVIDUAL_STREAMS"
-        self.inlet_streams: list[str | YamlInletStream] = []
+        self.inlet_streams: dict[InstanceReference, str | YamlInletStream] = {}
 
-    def with_inlet_streams(self, inlet_streams: list[str | YamlInletStream]) -> Self:
+    def with_inlet_streams(self, inlet_streams: dict[InstanceReference, str | YamlInletStream]) -> Self:
         self.inlet_streams = inlet_streams
         return self
 
-    def with_test_data(self) -> Self:
-        self.inlet_streams = [YamlInletStreamBuilder().with_test_data().validate()]
+    def with_test_data(self, target: InstanceReference = "DefaultPipeline") -> Self:
+        self.inlet_streams = {target: YamlInletStreamBuilder().with_test_data().validate()}
         return self
 
 
@@ -462,15 +463,15 @@ class YamlCommonStreamDistributionBuilder(Builder[YamlCommonStreamDistribution])
 
     def with_rate_fractions(
         self,
-        rate_fractions: list[YamlExpressionType],
+        rate_fractions: dict[InstanceReference, YamlExpressionType],
         overflow: list[YamlOverflow] | None = None,
     ) -> Self:
         self.settings = [YamlCommonStreamSetting(rate_fractions=rate_fractions, overflow=overflow)]
         return self
 
-    def with_test_data(self) -> Self:
+    def with_test_data(self, target: InstanceReference = "DefaultPipeline") -> Self:
         self.inlet_stream = YamlInletStreamBuilder().with_test_data().validate()
-        self.settings = [YamlCommonStreamSetting(rate_fractions=[1.0], overflow=None)]
+        self.settings = [YamlCommonStreamSetting(rate_fractions={target: 1.0}, overflow=None)]
         return self
 
 
@@ -482,9 +483,8 @@ class YamlCommonStreamDistributionBuilder(Builder[YamlCommonStreamDistribution])
 class YamlProcessSimulationBuilder(Builder[YamlProcessSimulation]):
     def __init__(self):
         self.name: str | None = None
-        self.targets: list[InstanceReference] = []
+        self.targets: dict[InstanceReference, YamlProcessTarget] = {}
         self.stream_distribution = None
-        self.constraints: dict[InstanceReference, list[YamlProcessConstraint]] = {}
         self._pipelines: dict[str, YamlProcessPipeline] = {}
 
     def with_name(self, name: str) -> Self:
@@ -505,31 +505,28 @@ class YamlProcessSimulationBuilder(Builder[YamlProcessSimulation]):
         anti_surge: AntiSurgeType = AntiSurgeType.INDIVIDUAL_ASV,
         outlet_pressure: YamlExpressionType = 100.0,
     ) -> Self:
-        self.targets.append(pipeline.name)
         self._pipelines[pipeline.name] = pipeline
         last_unit = pipeline.process_units[-1]
-        self.constraints[pipeline.name] = [
-            YamlProcessConstraint(
-                process_unit=last_unit.get_instance_reference()
-                if isinstance(last_unit, YamlCompressorProcessUnitInstance)
-                else None,
-                outlet_pressure=outlet_pressure,
-                pressure_control=pressure_control,
-                anti_surge=anti_surge,
-            )
-        ]
-        return self
+        return self.with_target(
+            pipeline.name,
+            [
+                YamlProcessConstraint(
+                    process_unit=last_unit.get_instance_reference()
+                    if isinstance(last_unit, YamlCompressorProcessUnitInstance)
+                    else None,
+                    outlet_pressure=outlet_pressure,
+                    pressure_control=pressure_control,
+                    anti_surge=anti_surge,
+                )
+            ],
+        )
 
-    def with_target(self, target: InstanceReference) -> Self:
-        self.targets.append(target)
-        return self
-
-    def with_constraint(
+    def with_target(
         self,
-        pipeline_name: InstanceReference,
-        constraints: list[YamlProcessConstraint],
+        target: InstanceReference,
+        constraints: list[YamlProcessConstraint] | None = None,
     ) -> Self:
-        self.constraints[pipeline_name] = constraints
+        self.targets[target] = YamlProcessTarget(constraints=constraints or [])
         return self
 
     def with_test_data(self) -> Self:

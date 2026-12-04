@@ -347,16 +347,18 @@ def _pump_simulation():
     stream_distribution = (
         YamlPumpCommonStreamDistributionBuilder()
         .with_inlet_stream(inlet_stream)
-        .with_rate_fractions([[1.0, 0.0], [0.5, 0.5]])
+        .with_rate_fractions(
+            [
+                {PUMP_PIPELINE_NAMES[0]: 1.0, PUMP_PIPELINE_NAMES[1]: 0.0},
+                {PUMP_PIPELINE_NAMES[0]: 0.5, PUMP_PIPELINE_NAMES[1]: 0.5},
+            ]
+        )
         .validate()
     )
     return (
         YamlPumpSimulationBuilder()
         .with_name("water_injection_simulation")
-        .with_target(PUMP_PIPELINE_NAMES[0])
-        .with_target(PUMP_PIPELINE_NAMES[1])
-        .with_stream_distribution(stream_distribution)
-        .with_constraint(
+        .with_target(
             PUMP_PIPELINE_NAMES[0],
             [
                 YamlPumpConstraintBuilder()
@@ -365,7 +367,7 @@ def _pump_simulation():
                 .validate()
             ],
         )
-        .with_constraint(
+        .with_target(
             PUMP_PIPELINE_NAMES[1],
             [
                 YamlPumpConstraintBuilder()
@@ -374,6 +376,7 @@ def _pump_simulation():
                 .validate()
             ],
         )
+        .with_stream_distribution(stream_distribution)
         .validate()
     )
 
@@ -496,17 +499,23 @@ def _process_simulation():
         [0.33, 0.33, 0.34, 0.0],
         [0.25, 0.25, 0.25, 0.25],
     ]
+    train_names = [_train_name(train_number) for train_number in _train_numbers()]
     stream_distribution = (
         YamlCommonStreamDistributionBuilder()
         .with_inlet_stream(inlet_stream)
-        .with_settings([YamlCommonStreamSetting(rate_fractions=fractions) for fractions in rate_fractions])
+        .with_settings(
+            [
+                YamlCommonStreamSetting(rate_fractions=dict(zip(train_names, fractions, strict=True)))
+                for fractions in rate_fractions
+            ]
+        )
         .validate()
     )
 
     builder = YamlProcessSimulationBuilder().with_name("main_export_simulation")
-    for train_number in _train_numbers():
-        builder = builder.with_target(_train_name(train_number)).with_constraint(
-            _train_name(train_number),
+    for train_name in train_names:
+        builder = builder.with_target(
+            train_name,
             [
                 YamlProcessConstraint(
                     outlet_pressure=200.0,

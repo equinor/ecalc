@@ -154,7 +154,15 @@ PUMP_PIPELINES:
         MODEL: single_speed
 PUMP_SIMULATIONS:
   - NAME: injection
-    TARGETS: [line_1, line_2]
+    TARGETS:
+      line_1:
+        CONSTRAINTS:
+          - OUTLET_PRESSURE: 60
+            PRESSURE_CONTROL: DOWNSTREAM_CHOKE
+      line_2:
+        CONSTRAINTS:
+          - OUTLET_PRESSURE: 60
+            PRESSURE_CONTROL: DOWNSTREAM_CHOKE
     STREAM_DISTRIBUTION:
       METHOD: COMMON_STREAM
       INLET_STREAM:
@@ -165,15 +173,8 @@ PUMP_SIMULATIONS:
           VALUE: SIM;RATE_M3_PER_HOUR {*} 24
           UNIT: M3_PER_DAY
       SETTINGS:
-        - RATE_FRACTIONS: [1, 0]
-        - RATE_FRACTIONS: [0.5, 0.5]
-    CONSTRAINTS:
-      line_1:
-        - OUTLET_PRESSURE: 60
-          PRESSURE_CONTROL: DOWNSTREAM_CHOKE
-      line_2:
-        - OUTLET_PRESSURE: 60
-          PRESSURE_CONTROL: DOWNSTREAM_CHOKE
+        - RATE_FRACTIONS: {line_1: 1, line_2: 0}
+        - RATE_FRACTIONS: {line_1: 0.5, line_2: 0.5}
 """
 
 
@@ -260,7 +261,11 @@ PUMP_PIPELINES:
         MODEL: variable_speed
 PUMP_SIMULATIONS:
   - NAME: injection
-    TARGETS: [line]
+    TARGETS:
+      line:
+        CONSTRAINTS:
+          - OUTLET_PRESSURE: SIM;OUTLET_PRESSURE
+            PRESSURE_CONTROL: NONE
     STREAM_DISTRIBUTION:
       METHOD: COMMON_STREAM
       INLET_STREAM:
@@ -271,11 +276,7 @@ PUMP_SIMULATIONS:
           VALUE: 600 {*} 24
           UNIT: M3_PER_DAY
       SETTINGS:
-        - RATE_FRACTIONS: [1]
-    CONSTRAINTS:
-      line:
-        - OUTLET_PRESSURE: SIM;OUTLET_PRESSURE
-          PRESSURE_CONTROL: NONE
+        - RATE_FRACTIONS: {line: 1}
 """
 
 
@@ -296,7 +297,7 @@ def test_head_ladder(evaluate_model):
     outlet_pressures = {"OUTLET_PRESSURE": [50.0, 135.0, 180.0, 200.0]}
     without_a_choke = yaml.safe_load(HEAD_LADDER)
     with_a_choke = yaml.safe_load(HEAD_LADDER)
-    [constraint] = with_a_choke["PUMP_SIMULATIONS"][0]["CONSTRAINTS"]["line"]
+    [constraint] = with_a_choke["PUMP_SIMULATIONS"][0]["TARGETS"]["line"]["CONSTRAINTS"]
     constraint["PRESSURE_CONTROL"] = "DOWNSTREAM_CHOKE"
 
     above_the_maximum_head = PumpSummary(speed_rpm=3000.0, failure_status=PumpFailureStatus.ABOVE_MAXIMUM_HEAD_AT_RATE)
@@ -341,7 +342,15 @@ PUMP_PIPELINES:
         MODEL: single_speed
 PUMP_SIMULATIONS:
   - NAME: injection
-    TARGETS: [line]
+    TARGETS:
+      line:
+        CONSTRAINTS:
+          - PROCESS_UNIT: booster
+            OUTLET_PRESSURE: SIM;BOOSTER_OUTLET_PRESSURE
+            PRESSURE_CONTROL: NONE
+          - PROCESS_UNIT: main
+            OUTLET_PRESSURE: 150
+            PRESSURE_CONTROL: DOWNSTREAM_CHOKE
     STREAM_DISTRIBUTION:
       METHOD: COMMON_STREAM
       INLET_STREAM:
@@ -352,15 +361,7 @@ PUMP_SIMULATIONS:
           VALUE: 600 {*} 24
           UNIT: M3_PER_DAY
       SETTINGS:
-        - RATE_FRACTIONS: [1]
-    CONSTRAINTS:
-      line:
-        - PROCESS_UNIT: booster
-          OUTLET_PRESSURE: SIM;BOOSTER_OUTLET_PRESSURE
-          PRESSURE_CONTROL: NONE
-        - PROCESS_UNIT: main
-          OUTLET_PRESSURE: 150
-          PRESSURE_CONTROL: DOWNSTREAM_CHOKE
+        - RATE_FRACTIONS: {line: 1}
 """
 
 
@@ -429,29 +430,32 @@ PUMP_PIPELINES:
         MODEL: variable_speed
 PUMP_SIMULATIONS:
   - NAME: injection
-    TARGETS: [line_1, line_2]
+    TARGETS:
+      line_1:
+        CONSTRAINTS:
+          - OUTLET_PRESSURE: 60
+            PRESSURE_CONTROL: DOWNSTREAM_CHOKE
+      line_2:
+        CONSTRAINTS:
+          - OUTLET_PRESSURE: 145
+            PRESSURE_CONTROL: NONE
     STREAM_DISTRIBUTION:
       METHOD: INDIVIDUAL_STREAMS
       INLET_STREAMS:
-        - NAME: stream_1
+        line_1:
+          NAME: stream_1
           PRESSURE: SIM;PRESSURE_1
           DENSITY: SIM;DENSITY_1
           RATE:
             VALUE: 250 {*} 24
             UNIT: M3_PER_DAY
-        - NAME: stream_2
+        line_2:
+          NAME: stream_2
           PRESSURE: 20
           DENSITY: 1000
           RATE:
             VALUE: 600 {*} 24
             UNIT: M3_PER_DAY
-    CONSTRAINTS:
-      line_1:
-        - OUTLET_PRESSURE: 60
-          PRESSURE_CONTROL: DOWNSTREAM_CHOKE
-      line_2:
-        - OUTLET_PRESSURE: 145
-          PRESSURE_CONTROL: NONE
 """
 
 
