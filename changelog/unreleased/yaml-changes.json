@@ -3,6 +3,14 @@
     {
       "kind": "added",
       "path": [
+        "PUMP_PIPELINES",
+        "CHANGES"
+      ],
+      "description": "Changes to the pipeline over time, such as rebundling a pump. REBUNDLE is the only supported change type: the pump stays the same physical pump, with a new model from the event date."
+    },
+    {
+      "kind": "added",
+      "path": [
         "SHAFTS",
         "PUMPS"
       ],

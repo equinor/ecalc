@@ -30,7 +30,12 @@ from libecalc.presentation.yaml.yaml_types.process.yaml_process_pipeline import 
 from libecalc.presentation.yaml.yaml_types.process.yaml_process_simulation import YamlProcessConstraint
 from libecalc.presentation.yaml.yaml_types.process.yaml_stream_distribution import YamlCommonStreamSetting
 from libecalc.presentation.yaml.yaml_types.pump.yaml_liquid_stream import YamlLiquidStreamRateUnit
-from libecalc.presentation.yaml.yaml_types.pump.yaml_pump_pipeline import YamlPumpPipeline
+from libecalc.presentation.yaml.yaml_types.pump.yaml_pump_pipeline import (
+    PumpPipelineEventAction,
+    PumpPipelineEventChangeType,
+    YamlPumpPipeline,
+    YamlPumpPipelineChange,
+)
 from libecalc.presentation.yaml.yaml_types.pump.yaml_pump_simulation import YamlPumpPressureControl
 from libecalc.presentation.yaml.yaml_types.streams.yaml_inlet_stream import YamlInletStreamRate, YamlStreamRateUnit
 from libecalc.presentation.yaml.yaml_types.time_series.yaml_time_series import YamlTimeSeriesCollection
@@ -112,6 +117,7 @@ COMPRESSOR_CHART_FILE = "compressor_chart.csv"
 NEW_WELLS_TIE_IN_EVENT = "new_wells_tie_in"
 GENSET_A_UPGRADE_EVENT = "genset_a_upgrade"
 EXPORT_TURBINE_UPGRADE_EVENT = "export_turbine_upgrade"
+PUMP_REBUNDLE_EVENT = "injection_pump_rebundle"
 
 TURBINE_PERFORMANCE_CURVE = "turbine_performance_curve"
 UPGRADED_TURBINE_PERFORMANCE_CURVE = "upgraded_turbine_performance_curve"
@@ -119,6 +125,7 @@ GENERATOR_PERFORMANCE_CURVE = "generator_performance_curve"
 MAIN_BUS = "main_bus"
 
 PUMP_MODEL = "injection_pump_model"
+UPGRADED_PUMP_MODEL = "upgraded_injection_pump_model"
 PUMP_NAMES = ["injection_pump_1", "injection_pump_2"]
 PUMP_ALIASES = ["Injection pump 1", None]
 PUMP_PIPELINE_NAMES = ["injection_line_1", "injection_line_2"]
@@ -214,6 +221,15 @@ def _timeline():
             .with_description("Generator set genset_a gets a new generator model.")
             .validate(),
         )
+        .with_event(
+            PUMP_REBUNDLE_EVENT,
+            YamlTimelineEventBuilder()
+            .with_title("Pump rebundle")
+            .with_type(TimelineEventType.CALIBRATION)
+            .with_from_when("2026-01-01")
+            .with_description("Pump injection_pump_1 gets a new pump model, same physical pump.")
+            .validate(),
+        )
         .validate()
     )
 
@@ -285,8 +301,25 @@ def _pumps() -> list[YamlPump]:
     ]
 
 
+def _pump_pipeline_changes() -> list[YamlPumpPipelineChange]:
+    return [
+        YamlPumpPipelineChange(
+            type=PumpPipelineEventAction.CHANGE,
+            change_type=PumpPipelineEventChangeType.REBUNDLE,
+            change_target=PUMP_NAMES[0],
+            change_to=UPGRADED_PUMP_MODEL,
+            ref=PUMP_REBUNDLE_EVENT,
+        )
+    ]
+
+
 def _pump_pipelines() -> list[YamlPumpPipeline]:
-    first_line = YamlPumpPipelineBuilder().with_name(PUMP_PIPELINE_NAMES[0]).with_pump_item(PUMP_NAMES[0], PUMP_MODEL)
+    first_line = (
+        YamlPumpPipelineBuilder()
+        .with_name(PUMP_PIPELINE_NAMES[0])
+        .with_pump_item(PUMP_NAMES[0], PUMP_MODEL)
+        .with_changes(_pump_pipeline_changes())
+    )
     second_line = (
         YamlPumpPipelineBuilder()
         .with_name(PUMP_PIPELINE_NAMES[1])
@@ -352,6 +385,7 @@ def _definitions():
         .with_compressor_model(COMPRESSOR_MODEL_A, _compressor_model())
         .with_compressor_model(COMPRESSOR_MODEL_B, _compressor_model())
         .with_pump_model(PUMP_MODEL, _pump_model())
+        .with_pump_model(UPGRADED_PUMP_MODEL, _pump_model())
         .with_performance_curve(TURBINE_PERFORMANCE_CURVE, YamlTurbineDefinitionBuilder().with_test_data().validate())
         .with_performance_curve(
             UPGRADED_TURBINE_PERFORMANCE_CURVE,
