@@ -149,6 +149,8 @@ docs/docs/about/nextgen/process-reference.mdx
 docs/docs/about/nextgen/energy-reference.mdx
 docs/docs/about/nextgen/yaml-reference.mdx
 docs/docs/about/nextgen/examples.mdx
+docs/docs/about/nextgen/examples/*
+!docs/docs/about/nextgen/examples/_category_.json
 docs/docs/about/nextgen/energy-units/*
 !docs/docs/about/nextgen/energy-units/_category_.json
 docs/static/examples/nextgen/
