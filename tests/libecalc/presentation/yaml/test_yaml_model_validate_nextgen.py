@@ -54,7 +54,7 @@ def _create_model(
         YamlProcessSimulationBuilder()
         .with_name(f"sim_{index}")
         .with_pipeline(pipeline)
-        .with_stream_distribution(YamlCommonStreamDistributionBuilder().with_test_data().validate())
+        .with_stream_distribution(YamlCommonStreamDistributionBuilder().with_test_data(pipeline.name).validate())
         .validate()
         for index, pipeline in enumerate(pipelines)
     ]

@@ -299,7 +299,7 @@ class ProcessSimulationMapper:
         section_builder = ProcessSectionBuilder()
         # Created on each call, not shared: a shaft holds its connected compressors.
         shafts: dict[EquipmentId, TimeSeriesShaftConfigurationHandler] = {}
-        for yaml_compressor_train_item in yaml_process_simulation.targets:
+        for yaml_compressor_train_item, yaml_target in yaml_process_simulation.targets.items():
             problem_configuration_handlers: list[TimeSeriesConfigurationHandler] = []
             item = self._resolve_pipeline_reference(yaml_compressor_train_item)
             process_unit_map: dict[ProcessUnitId, TimeSeriesProcessUnit] = {}
@@ -376,7 +376,7 @@ class ProcessSimulationMapper:
             # from section, and keep track of them at pipeline level
             process_pipeline_sections: list[ProcessPipelineSection] = []
             process_problem_sections: list[ProcessProblemSection] = []
-            pipeline_constraints = yaml_process_simulation.constraints.get(item.name)
+            pipeline_constraints = yaml_target.constraints
 
             if not pipeline_constraints:
                 raise EcalcValidationException(f"Missing constraint for process system '{item.name}'")
@@ -463,13 +463,6 @@ class ProcessSimulationMapper:
                 )
             )
 
-        for process_pipeline_reference in yaml_process_simulation.constraints:
-            process_pipeline_id = process_pipeline_reference_to_id_map.get(process_pipeline_reference)
-            if process_pipeline_id is None:
-                raise EcalcValidationException(
-                    f"Constraint specified for unknown process system '{process_pipeline_reference}'"
-                )
-
         yaml_stream_distribution = yaml_process_simulation.stream_distribution
 
         match yaml_stream_distribution:
@@ -477,10 +470,10 @@ class ProcessSimulationMapper:
                 settings = []
                 for setting in yaml_stream_distribution.settings:
                     rate_fractions: list[TimeSeriesExpression] = []
-                    for rate_fraction in setting.rate_fractions:
+                    for target in yaml_process_simulation.targets:
                         rate_fractions.append(
                             TimeSeriesExpression(
-                                expression=rate_fraction,
+                                expression=setting.rate_fractions[target],
                                 expression_evaluator=self._expression_evaluator,
                                 condition=None,
                             )
@@ -523,8 +516,8 @@ class ProcessSimulationMapper:
                 )
             case YamlIndividualStreamDistribution():
                 inlet_streams = []
-                for inlet_stream in yaml_stream_distribution.inlet_streams:
-                    yaml_stream = self._resolve_stream_reference(inlet_stream)
+                for target in yaml_process_simulation.targets:
+                    yaml_stream = self._resolve_stream_reference(yaml_stream_distribution.inlet_streams[target])
 
                     inlet_streams.append(self._map_stream(yaml_stream))
                 stream_distribution = IndividualStreamDistributionConfig(

@@ -88,15 +88,13 @@ def _pump_simulation():
     stream_distribution = (
         YamlPumpCommonStreamDistributionBuilder()
         .with_inlet_stream(inlet_stream)
-        .with_rate_fractions([[1.0]])
+        .with_rate_fractions([{PUMP_PIPELINE: 1.0}])
         .validate()
     )
     return (
         YamlPumpSimulationBuilder()
         .with_name("water_injection_simulation")
-        .with_target(PUMP_PIPELINE)
-        .with_stream_distribution(stream_distribution)
-        .with_constraint(
+        .with_target(
             PUMP_PIPELINE,
             [
                 YamlPumpConstraintBuilder()
@@ -105,6 +103,7 @@ def _pump_simulation():
                 .validate()
             ],
         )
+        .with_stream_distribution(stream_distribution)
         .validate()
     )
 

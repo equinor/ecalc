@@ -535,7 +535,7 @@ class YamlNextgenAsset(YamlAssetCommon):
         compressors_by_pipeline = {pipeline.name: pipeline.compressors for pipeline in self.process_pipelines}
         violations: list[str] = []
         for simulation in self.process_simulations:
-            for pipeline_name, constraints in simulation.constraints.items():
+            for pipeline_name, target in simulation.targets.items():
                 compressors = compressors_by_pipeline.get(pipeline_name)
                 if compressors is None:
                     continue
@@ -543,7 +543,7 @@ class YamlNextgenAsset(YamlAssetCommon):
                     f"CONSTRAINTS PROCESS_UNIT '{constraint.process_unit}' of process simulation '{simulation.name}' is "
                     f"not a compressor in process pipeline '{pipeline_name}'. "
                     f"Compressors in this pipeline: {', '.join(compressors) or 'none'}."
-                    for constraint in constraints
+                    for constraint in target.constraints
                     if constraint.process_unit is not None and constraint.process_unit not in compressors
                 )
         if violations:

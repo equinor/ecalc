@@ -53,6 +53,7 @@ from libecalc.presentation.yaml.yaml_types.pump.yaml_pump_simulation import (
     YamlPumpIndividualStreamDistribution,
     YamlPumpPressureControl,
     YamlPumpSimulation,
+    YamlPumpTarget,
 )
 from libecalc.presentation.yaml.yaml_types.yaml_data_or_file import YamlFile
 from libecalc.presentation.yaml.yaml_types.yaml_pump import PumpReference
@@ -86,14 +87,14 @@ class PumpSimulationMapper:
     def map_pump_simulation(
         self, yaml_pump_simulation: YamlPumpSimulation
     ) -> tuple[list[PumpPipeline], PumpSimulation]:
-        self._validate_constraint_targets(yaml_pump_simulation)
-
         pump_pipelines: list[PumpPipeline] = []
         pump_problems: dict[ProcessPipelineId, list[PumpProblem]] = {}
         process_configurations: dict[ProcessPipelineId, PumpProcessConfigurations] = {}
-        for target in yaml_pump_simulation.targets:
+        for target, yaml_target in yaml_pump_simulation.targets.items():
             yaml_pump_pipeline = self._resolve_pump_pipeline(target)
-            constraint_by_pump = self._match_constraints(yaml_pump_simulation, target, yaml_pump_pipeline)
+            constraint_by_pump = self._match_constraints(
+                yaml_pump_simulation.name, target, yaml_target, yaml_pump_pipeline
+            )
             pump_pipeline, controls, configurations = self._map_pump_pipeline(yaml_pump_pipeline, constraint_by_pump)
             problems = self._map_pump_problems(pump_pipeline, controls)
             validate_pump_problems(pump_pipeline, problems)
@@ -109,15 +110,6 @@ class PumpSimulationMapper:
             process_periods=self._expression_evaluator.get_periods().periods,
             process_configurations=process_configurations,
         )
-
-    @staticmethod
-    def _validate_constraint_targets(yaml_pump_simulation: YamlPumpSimulation) -> None:
-        for constrained in yaml_pump_simulation.constraints:
-            if constrained not in yaml_pump_simulation.targets:
-                raise EcalcValidationException(
-                    f"Pump simulation '{yaml_pump_simulation.name}' has CONSTRAINTS for '{constrained}', which is not "
-                    f"one of its TARGETS: {', '.join(yaml_pump_simulation.targets)}."
-                )
 
     def _resolve_pump_pipeline(self, reference: InstanceReference) -> YamlPumpPipeline:
         pump_pipeline = self._references.get(reference)
@@ -215,12 +207,15 @@ class PumpSimulationMapper:
 
     @staticmethod
     def _match_constraints(
-        yaml_pump_simulation: YamlPumpSimulation, target: InstanceReference, yaml_pump_pipeline: YamlPumpPipeline
+        simulation_name: str,
+        target: InstanceReference,
+        yaml_target: YamlPumpTarget,
+        yaml_pump_pipeline: YamlPumpPipeline,
     ) -> dict[PumpReference, YamlPumpConstraint]:
-        subject = f"Pump simulation '{yaml_pump_simulation.name}' target '{target}'"
+        subject = f"Pump simulation '{simulation_name}' target '{target}'"
         pumps = [unit.pump for unit in yaml_pump_pipeline.process_units if isinstance(unit, YamlPumpProcessUnit)]
         constraint_by_pump: dict[PumpReference, YamlPumpConstraint] = {}
-        for yaml_constraint in yaml_pump_simulation.constraints.get(target, []):
+        for yaml_constraint in yaml_target.constraints:
             if yaml_constraint.process_unit is None and not pumps:
                 raise EcalcValidationException(f"{subject} has a constraint, but the pipeline has no pumps.")
             pump = yaml_constraint.process_unit if yaml_constraint.process_unit is not None else pumps[-1]
@@ -270,7 +265,8 @@ class PumpSimulationMapper:
                     settings=[
                         PumpCommonStreamSettings(
                             rate_fractions=[
-                                self._map_expression(rate_fraction) for rate_fraction in setting.rate_fractions
+                                self._map_expression(setting.rate_fractions[target])
+                                for target in yaml_pump_simulation.targets
                             ],
                             overflow=[],
                         )
@@ -280,7 +276,8 @@ class PumpSimulationMapper:
             case YamlPumpIndividualStreamDistribution():
                 return PumpIndividualStreamDistributionConfig(
                     inlet_streams=[
-                        self._map_liquid_stream(inlet_stream) for inlet_stream in yaml_stream_distribution.inlet_streams
+                        self._map_liquid_stream(yaml_stream_distribution.inlet_streams[target])
+                        for target in yaml_pump_simulation.targets
                     ]
                 )
             case _:

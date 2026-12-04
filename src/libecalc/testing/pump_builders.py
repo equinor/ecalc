@@ -29,6 +29,7 @@ from libecalc.presentation.yaml.yaml_types.pump.yaml_pump_simulation import (
     YamlPumpIndividualStreamDistribution,
     YamlPumpPressureControl,
     YamlPumpSimulation,
+    YamlPumpTarget,
 )
 from libecalc.presentation.yaml.yaml_types.yaml_data_or_file import YamlFile
 from libecalc.presentation.yaml.yaml_types.yaml_pump import PumpReference, YamlPump
@@ -264,27 +265,27 @@ class YamlPumpCommonStreamDistributionBuilder(Builder[YamlPumpCommonStreamDistri
         self.settings = settings
         return self
 
-    def with_rate_fractions(self, rate_fractions: list[list[YamlExpressionType]]) -> Self:
+    def with_rate_fractions(self, rate_fractions: list[dict[InstanceReference, YamlExpressionType]]) -> Self:
         self.settings = [YamlPumpCommonStreamSetting(rate_fractions=fractions) for fractions in rate_fractions]
         return self
 
-    def with_test_data(self) -> Self:
+    def with_test_data(self, target: InstanceReference = "DefaultPumpPipeline") -> Self:
         self.inlet_stream = YamlLiquidInletStreamBuilder().with_test_data().validate()
-        self.settings = [YamlPumpCommonStreamSetting(rate_fractions=[1.0])]
+        self.settings = [YamlPumpCommonStreamSetting(rate_fractions={target: 1.0})]
         return self
 
 
 class YamlPumpIndividualStreamDistributionBuilder(Builder[YamlPumpIndividualStreamDistribution]):
     def __init__(self):
         self.method = "INDIVIDUAL_STREAMS"
-        self.inlet_streams: list[YamlLiquidInletStream] = []
+        self.inlet_streams: dict[InstanceReference, YamlLiquidInletStream] = {}
 
-    def with_inlet_streams(self, inlet_streams: list[YamlLiquidInletStream]) -> Self:
+    def with_inlet_streams(self, inlet_streams: dict[InstanceReference, YamlLiquidInletStream]) -> Self:
         self.inlet_streams = inlet_streams
         return self
 
-    def with_test_data(self) -> Self:
-        self.inlet_streams = [YamlLiquidInletStreamBuilder().with_test_data().validate()]
+    def with_test_data(self, target: InstanceReference = "DefaultPumpPipeline") -> Self:
+        self.inlet_streams = {target: YamlLiquidInletStreamBuilder().with_test_data().validate()}
         return self
 
 
@@ -315,16 +316,15 @@ class YamlPumpConstraintBuilder(Builder[YamlPumpConstraint]):
 class YamlPumpSimulationBuilder(Builder[YamlPumpSimulation]):
     def __init__(self):
         self.name: str | None = None
-        self.targets: list[InstanceReference] = []
+        self.targets: dict[InstanceReference, YamlPumpTarget] = {}
         self.stream_distribution = None
-        self.constraints: dict[InstanceReference, list[YamlPumpConstraint]] = {}
 
     def with_name(self, name: str) -> Self:
         self.name = name
         return self
 
-    def with_target(self, target: InstanceReference) -> Self:
-        self.targets.append(target)
+    def with_target(self, target: InstanceReference, constraints: list[YamlPumpConstraint] | None = None) -> Self:
+        self.targets[target] = YamlPumpTarget(constraints=constraints or [])
         return self
 
     def with_stream_distribution(
@@ -333,24 +333,21 @@ class YamlPumpSimulationBuilder(Builder[YamlPumpSimulation]):
         self.stream_distribution = stream_distribution
         return self
 
-    def with_constraint(self, pipeline_name: InstanceReference, constraints: list[YamlPumpConstraint]) -> Self:
-        self.constraints[pipeline_name] = constraints
-        return self
-
     def with_pipeline(
         self,
         pipeline: YamlPumpPipeline,
         outlet_pressure: YamlExpressionType = 240.0,
         pressure_control: YamlPumpPressureControl = YamlPumpPressureControl.NONE,
     ) -> Self:
-        self.targets.append(pipeline.name)
-        self.constraints[pipeline.name] = [
-            YamlPumpConstraintBuilder()
-            .with_outlet_pressure(outlet_pressure)
-            .with_pressure_control(pressure_control)
-            .validate()
-        ]
-        return self
+        return self.with_target(
+            pipeline.name,
+            [
+                YamlPumpConstraintBuilder()
+                .with_outlet_pressure(outlet_pressure)
+                .with_pressure_control(pressure_control)
+                .validate()
+            ],
+        )
 
     def with_test_data(self) -> Self:
         self.name = "DefaultPumpSimulation"

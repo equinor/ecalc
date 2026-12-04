@@ -69,8 +69,10 @@ class TestExtractExpressionReferences:
         refs = extract_expression_references(rate)
         assert refs == {"SIM1;RATE"}
 
-    def test_list_of_expressions(self):
-        setting = YamlCommonStreamSetting(rate_fractions=["SIM1;FRAC_A", "SIM1;FRAC_B", 0.5])
+    def test_dict_of_expressions(self):
+        setting = YamlCommonStreamSetting(
+            rate_fractions={"train_a": "SIM1;FRAC_A", "train_b": "SIM1;FRAC_B", "train_c": 0.5}
+        )
         refs = extract_expression_references(setting)
         assert refs == {"SIM1;FRAC_A", "SIM1;FRAC_B"}
 

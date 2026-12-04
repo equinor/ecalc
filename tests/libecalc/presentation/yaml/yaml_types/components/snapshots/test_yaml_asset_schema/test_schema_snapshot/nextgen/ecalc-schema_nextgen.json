@@ -185,7 +185,7 @@
                     "title": "Overflow"
                 },
                 "RATE_FRACTIONS": {
-                    "items": {
+                    "additionalProperties": {
                         "anyOf": [
                             {
                                 "type": "string"
@@ -198,8 +198,12 @@
                             }
                         ]
                     },
-                    "title": "Rate Fractions",
-                    "type": "array"
+                    "description": "Fraction of the inlet stream rate to each target. Key is the pipeline name in TARGETS.",
+                    "propertyNames": {
+                        "$ref": "#/$defs/InstanceReference"
+                    },
+                    "title": "RATE_FRACTIONS",
+                    "type": "object"
                 }
             },
             "required": [
@@ -1820,7 +1824,7 @@
             "additionalProperties": false,
             "properties": {
                 "INLET_STREAMS": {
-                    "items": {
+                    "additionalProperties": {
                         "anyOf": [
                             {
                                 "$ref": "#/$defs/InstanceReference"
@@ -1830,8 +1834,12 @@
                             }
                         ]
                     },
-                    "title": "Inlet Streams",
-                    "type": "array"
+                    "description": "The inlet stream of each target. Key is the pipeline name in TARGETS.",
+                    "propertyNames": {
+                        "$ref": "#/$defs/InstanceReference"
+                    },
+                    "title": "INLET_STREAMS",
+                    "type": "object"
                 },
                 "METHOD": {
                     "const": "INDIVIDUAL_STREAMS",
@@ -2541,7 +2549,7 @@
                 "PROCESS_UNIT": {
                     "anyOf": [
                         {
-                            "$ref": "#/$defs/InstanceReference"
+                            "$ref": "#/$defs/CompressorReference"
                         },
                         {
                             "type": "null"
@@ -2625,20 +2633,6 @@
         "YamlProcessSimulation": {
             "additionalProperties": false,
             "properties": {
-                "CONSTRAINTS": {
-                    "additionalProperties": {
-                        "items": {
-                            "$ref": "#/$defs/YamlProcessConstraint"
-                        },
-                        "type": "array"
-                    },
-                    "description": "Constraints per target. Key is pipeline name, value is list of constraints.",
-                    "propertyNames": {
-                        "$ref": "#/$defs/InstanceReference"
-                    },
-                    "title": "CONSTRAINTS",
-                    "type": "object"
-                },
                 "NAME": {
                     "title": "Name",
                     "type": "string"
@@ -2662,20 +2656,41 @@
                     "title": "Stream Distribution"
                 },
                 "TARGETS": {
-                    "items": {
+                    "additionalProperties": {
+                        "$ref": "#/$defs/YamlProcessTarget"
+                    },
+                    "description": "The process pipelines in PROCESS_PIPELINES to simulate together. Key is the pipeline name.",
+                    "propertyNames": {
                         "$ref": "#/$defs/InstanceReference"
                     },
                     "title": "TARGETS",
-                    "type": "array"
+                    "type": "object"
                 }
             },
             "required": [
                 "NAME",
                 "TARGETS",
-                "STREAM_DISTRIBUTION",
-                "CONSTRAINTS"
+                "STREAM_DISTRIBUTION"
             ],
             "title": "YamlProcessSimulation",
+            "type": "object"
+        },
+        "YamlProcessTarget": {
+            "additionalProperties": false,
+            "properties": {
+                "CONSTRAINTS": {
+                    "description": "Constraints for this process pipeline.",
+                    "items": {
+                        "$ref": "#/$defs/YamlProcessConstraint"
+                    },
+                    "title": "CONSTRAINTS",
+                    "type": "array"
+                }
+            },
+            "required": [
+                "CONSTRAINTS"
+            ],
+            "title": "YamlProcessTarget",
             "type": "object"
         },
         "YamlPump": {
@@ -2772,8 +2787,7 @@
             "additionalProperties": false,
             "properties": {
                 "RATE_FRACTIONS": {
-                    "description": "Fraction of the inlet stream rate to each target, in the order of TARGETS.",
-                    "items": {
+                    "additionalProperties": {
                         "anyOf": [
                             {
                                 "type": "string"
@@ -2786,8 +2800,12 @@
                             }
                         ]
                     },
+                    "description": "Fraction of the inlet stream rate to each target. Key is the pump pipeline name in TARGETS.",
+                    "propertyNames": {
+                        "$ref": "#/$defs/InstanceReference"
+                    },
                     "title": "RATE_FRACTIONS",
-                    "type": "array"
+                    "type": "object"
                 }
             },
             "required": [
@@ -2844,12 +2862,15 @@
             "additionalProperties": false,
             "properties": {
                 "INLET_STREAMS": {
-                    "description": "One inlet stream per target, in the order of TARGETS.",
-                    "items": {
+                    "additionalProperties": {
                         "$ref": "#/$defs/YamlLiquidInletStream"
                     },
+                    "description": "The inlet stream of each target. Key is the pump pipeline name in TARGETS.",
+                    "propertyNames": {
+                        "$ref": "#/$defs/InstanceReference"
+                    },
                     "title": "INLET_STREAMS",
-                    "type": "array"
+                    "type": "object"
                 },
                 "METHOD": {
                     "const": "INDIVIDUAL_STREAMS",
@@ -2983,20 +3004,6 @@
         "YamlPumpSimulation": {
             "additionalProperties": false,
             "properties": {
-                "CONSTRAINTS": {
-                    "additionalProperties": {
-                        "items": {
-                            "$ref": "#/$defs/YamlPumpConstraint"
-                        },
-                        "type": "array"
-                    },
-                    "description": "Constraints per target. Key is the pump pipeline name.",
-                    "propertyNames": {
-                        "$ref": "#/$defs/InstanceReference"
-                    },
-                    "title": "CONSTRAINTS",
-                    "type": "object"
-                },
                 "NAME": {
                     "description": "Name of the pump simulation.",
                     "title": "NAME",
@@ -3022,21 +3029,41 @@
                     "title": "STREAM_DISTRIBUTION"
                 },
                 "TARGETS": {
-                    "description": "The pump pipelines in PUMP_PIPELINES to simulate together.",
-                    "items": {
+                    "additionalProperties": {
+                        "$ref": "#/$defs/YamlPumpTarget"
+                    },
+                    "description": "The pump pipelines in PUMP_PIPELINES to simulate together. Key is the pump pipeline name.",
+                    "propertyNames": {
                         "$ref": "#/$defs/InstanceReference"
                     },
                     "title": "TARGETS",
-                    "type": "array"
+                    "type": "object"
                 }
             },
             "required": [
                 "NAME",
                 "TARGETS",
-                "STREAM_DISTRIBUTION",
-                "CONSTRAINTS"
+                "STREAM_DISTRIBUTION"
             ],
             "title": "PUMP_SIMULATION",
+            "type": "object"
+        },
+        "YamlPumpTarget": {
+            "additionalProperties": false,
+            "properties": {
+                "CONSTRAINTS": {
+                    "description": "Constraints for this pump pipeline, one per pump.",
+                    "items": {
+                        "$ref": "#/$defs/YamlPumpConstraint"
+                    },
+                    "title": "CONSTRAINTS",
+                    "type": "array"
+                }
+            },
+            "required": [
+                "CONSTRAINTS"
+            ],
+            "title": "PUMP_TARGET",
             "type": "object"
         },
         "YamlRateCurve": {

@@ -19,6 +19,35 @@
     {
       "kind": "changed",
       "path": [
+        "PROCESS_SIMULATIONS",
+        "STREAM_DISTRIBUTION",
+        "COMMON_STREAM",
+        "SETTINGS",
+        "RATE_FRACTIONS"
+      ],
+      "description": "A map keyed by process pipeline name instead of a list in the order of TARGETS. There must be one entry per target. Example: RATE_FRACTIONS: {line_a: 0.5, line_b: 0.5}."
+    },
+    {
+      "kind": "changed",
+      "path": [
+        "PROCESS_SIMULATIONS",
+        "STREAM_DISTRIBUTION",
+        "INDIVIDUAL_STREAMS",
+        "INLET_STREAMS"
+      ],
+      "description": "A map keyed by process pipeline name instead of a list in the order of TARGETS. There must be one entry per target."
+    },
+    {
+      "kind": "changed",
+      "path": [
+        "PROCESS_SIMULATIONS",
+        "TARGETS"
+      ],
+      "description": "A map keyed by process pipeline name instead of a list. Each target holds its CONSTRAINTS. Example: TARGETS: {line_a: {CONSTRAINTS: [...]}}."
+    },
+    {
+      "kind": "changed",
+      "path": [
         "PUMPS"
       ],
       "description": "Names must be unique."
@@ -36,6 +65,65 @@
         "PUMP_SIMULATIONS"
       ],
       "description": "Names must be unique, and a name cannot be used in another section that is referred to by name, such as PUMP_PIPELINES or PROCESS_SIMULATIONS. A pump pipeline can be targeted by one pump simulation only."
+    },
+    {
+      "kind": "changed",
+      "path": [
+        "PUMP_SIMULATIONS",
+        "STREAM_DISTRIBUTION",
+        "COMMON_STREAM",
+        "SETTINGS",
+        "RATE_FRACTIONS"
+      ],
+      "description": "A map keyed by pump pipeline name instead of a list in the order of TARGETS. There must be one entry per target. Example: RATE_FRACTIONS: {line_a: 0.5, line_b: 0.5}."
+    },
+    {
+      "kind": "changed",
+      "path": [
+        "PUMP_SIMULATIONS",
+        "STREAM_DISTRIBUTION",
+        "INDIVIDUAL_STREAMS",
+        "INLET_STREAMS"
+      ],
+      "description": "A map keyed by pump pipeline name instead of a list in the order of TARGETS. There must be one entry per target."
+    },
+    {
+      "kind": "changed",
+      "path": [
+        "PUMP_SIMULATIONS",
+        "TARGETS"
+      ],
+      "description": "A map keyed by pump pipeline name instead of a list. Each target holds its CONSTRAINTS. Example: TARGETS: {line_a: {CONSTRAINTS: [...]}}."
+    },
+    {
+      "kind": "removed",
+      "path": [
+        "PROCESS_SIMULATIONS",
+        "CONSTRAINTS"
+      ],
+      "description": "Move the constraints of each target under that target in TARGETS.",
+      "replaced_by": [
+        [
+          "PROCESS_SIMULATIONS",
+          "TARGETS",
+          "CONSTRAINTS"
+        ]
+      ]
+    },
+    {
+      "kind": "removed",
+      "path": [
+        "PUMP_SIMULATIONS",
+        "CONSTRAINTS"
+      ],
+      "description": "Move the constraints of each target under that target in TARGETS.",
+      "replaced_by": [
+        [
+          "PUMP_SIMULATIONS",
+          "TARGETS",
+          "CONSTRAINTS"
+        ]
+      ]
     }
   ]
 }
