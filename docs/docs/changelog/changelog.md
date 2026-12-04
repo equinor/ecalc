@@ -1,5 +1,25 @@
 # Changelog
 
+## [15.11.0](https://github.com/equinor/ecalc/compare/v15.10.0...v15.11.0) (2026-12-04)
+
+
+### Features
+
+* add apply_configurations for process units ([#1987](https://github.com/equinor/ecalc/issues/1987)) ([4ebddd7](https://github.com/equinor/ecalc/commit/4ebddd70ea1240dea25eaf0c89652cf46a9a91bd))
+* add REBUNDLE support to pump pipelines ([#1994](https://github.com/equinor/ecalc/issues/1994)) ([5c15fca](https://github.com/equinor/ecalc/commit/5c15fca67f9429f59fc19857265e1f5ecc53bcf2))
+* drive a pump with a drive train ([#1989](https://github.com/equinor/ecalc/issues/1989)) ([9ef96c8](https://github.com/equinor/ecalc/commit/9ef96c89a04b5c4316ba14be89c43620a6d37279))
+
+
+### Documentation
+
+* create another minimal yaml example for reference (for pump and with 1 failing period) ([#1993](https://github.com/equinor/ecalc/issues/1993)) ([b918ae9](https://github.com/equinor/ecalc/commit/b918ae96dd1afc88aa4ad8714234ebd14586c665))
+
+
+### Miscellaneous Chores
+
+* add yaml example for splitter and mixer ([#1992](https://github.com/equinor/ecalc/issues/1992)) ([4d7b22b](https://github.com/equinor/ecalc/commit/4d7b22bf347303bb398cb3898a98ce089a393f0e))
+* expose pumps shafts ([#1991](https://github.com/equinor/ecalc/issues/1991)) ([71224bc](https://github.com/equinor/ecalc/commit/71224bc1b652f8559d2ca5a68c20c842c56e3074))
+
 ## [15.10.0](https://github.com/equinor/ecalc/compare/v15.9.0...v15.10.0) (2026-12-01)
 
 
