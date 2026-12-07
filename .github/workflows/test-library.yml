@@ -36,6 +36,12 @@ jobs:
       - name: List pydantic version
         run: uv pip show pydantic
 
+      - name: Cache NeqSim JAR
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/neqsim
+          key: neqsim-jar-${{ hashFiles('src/ecalc_neqsim_wrapper/lib/neqsim.json') }}
+
         # TODO: Test on the installed package instead of the source code directly
         # in order to verify that the package is correctly installed
       - name: Run tests
@@ -66,6 +72,12 @@ jobs:
 
       - name: Install the project
         run: uv sync --locked --all-extras --dev
+
+      - name: Cache NeqSim JAR
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/neqsim
+          key: neqsim-jar-${{ hashFiles('src/ecalc_neqsim_wrapper/lib/neqsim.json') }}
 
       - name: Run tests
         timeout-minutes: 10
