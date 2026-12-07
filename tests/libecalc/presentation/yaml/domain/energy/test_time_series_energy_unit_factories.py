@@ -125,12 +125,12 @@ class TestRatedFactories:
 
 
 class TestJunctionFactories:
-    def test_resolves_input_capacities_per_period(self, expression_factory):
+    def test_resolves_input_capacities_per_period(self):
         bus = TimeSeriesJunctionFactory(
             name="bus",
             energy_type=ElectricalPower,
             dispatch_strategy=PriorityDispatch(order=(FIRST_CANDIDATE, SECOND_CANDIDATE)),
-            input_capacities={FIRST_CANDIDATE: expression_factory("SIM1;LIMIT", {"SIM1;LIMIT": [4, 7]})},
+            input_capacities={FIRST_CANDIDATE: {FIRST_PERIOD: 4, SECOND_PERIOD: 7}},
         )
         connections = incoming(bus.get_id(), ElectricalPower, FIRST_CANDIDATE, SECOND_CANDIDATE)
         first_input, second_input = (connection.id for connection in connections)
@@ -154,13 +154,13 @@ class TestJunctionFactories:
 
         assert junction.get_input_energies() == {first_input: FuelGasRate(900), second_input: FuelGasRate(0)}
 
-    def test_rejects_input_capacity_that_is_not_finite(self, expression_factory):
+    def test_rejects_input_capacity_that_is_not_finite(self):
         """NaN would otherwise pass through, since only negative values are rejected by the energy types."""
         bus = TimeSeriesJunctionFactory(
             name="bus",
             energy_type=ElectricalPower,
             dispatch_strategy=PriorityDispatch(order=(FIRST_CANDIDATE, SECOND_CANDIDATE)),
-            input_capacities={FIRST_CANDIDATE: expression_factory("SIM1;LIMIT", {"SIM1;LIMIT": [float("nan")] * 2})},
+            input_capacities={FIRST_CANDIDATE: {FIRST_PERIOD: float("nan"), SECOND_PERIOD: float("nan")}},
         )
         connections = incoming(bus.get_id(), ElectricalPower, FIRST_CANDIDATE, SECOND_CANDIDATE)
 

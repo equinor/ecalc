@@ -269,6 +269,316 @@ def test_maps_sources_units_connections_and_expressions(
     assert factories_by_name["cable"].loss_fraction.get_original_expression() == "1 {-} (0.96)"
 
 
+def test_bus_input_falls_back_to_the_supplying_units_own_capacity(
+    energy_network_mapper_factory, expression_evaluator_factory
+):
+    """A bus INPUT with no CAPACITY of its own should dispatch against the cable's own declared CAPACITY."""
+    period = Period(start=datetime(2020, 1, 1), end=datetime(2021, 1, 1))
+    second_period = Period(start=datetime(2021, 1, 1), end=datetime(2022, 1, 1))
+    expression_evaluator = expression_evaluator_factory.from_periods(periods=[period, second_period])
+    yaml_network = YamlEnergyNetwork.model_validate(
+        {
+            "SOURCES": [
+                {"NAME": "shore", "TYPE": "ELECTRICAL_SOURCE", "CAPACITY": 20},
+                {"NAME": "wind", "TYPE": "ELECTRICAL_SOURCE", "CAPACITY": 100},
+            ],
+            "UNITS": [
+                {"NAME": "cable", "TYPE": "ELECTRICAL_CABLE", "INPUT": "shore", "CAPACITY": 4, "EFFICIENCY": 1},
+                {
+                    "NAME": "bus",
+                    "TYPE": "ELECTRICAL_BUS",
+                    "INPUT": ["cable", "wind"],
+                    "DISPATCH_STRATEGY": "PRIORITY",
+                },
+                {"NAME": "load", "TYPE": "ELECTRICAL_CONSUMER", "INPUT": "bus", "LOAD": 10},
+            ],
+        }
+    )
+    topology, energy_unit_factories, consumers = energy_network_mapper_factory().map_energy_network(
+        yaml_network, expression_evaluator
+    )
+    simulation = EnergyNetworkSimulation(topology=topology, energy_unit_factories=energy_unit_factories)
+    ids_by_name = {node.get_name(): node.get_id() for node in [*energy_unit_factories, *consumers]}
+    (consumer,) = consumers
+    (connection,) = topology.get_incoming_connections(consumer.get_id())
+    result = simulation.run({connection.id: consumer.get_demand(period)}, period=period)
+
+    def energy(source: str, target: str) -> float:
+        return result.get_energy()[topology.get_connection(ids_by_name[source], ids_by_name[target]).id].value
+
+    # cable's own 4 MW CAPACITY governs even though the bus INPUT declares none; the remaining 6 MW spills to wind.
+    assert energy("cable", "bus") == pytest.approx(4)
+    assert energy("wind", "bus") == pytest.approx(6)
+
+
+def test_bus_input_capacity_override_above_the_supplying_units_own_capacity_is_clamped(
+    energy_network_mapper_factory, expression_evaluator_factory
+):
+    period = Period(start=datetime(2020, 1, 1), end=datetime(2021, 1, 1))
+    expression_evaluator = expression_evaluator_factory.from_periods(periods=[period])
+    yaml_network = YamlEnergyNetwork.model_validate(
+        {
+            "SOURCES": [
+                {"NAME": "shore", "TYPE": "ELECTRICAL_SOURCE", "CAPACITY": 20},
+                {"NAME": "wind", "TYPE": "ELECTRICAL_SOURCE", "CAPACITY": 100},
+            ],
+            "UNITS": [
+                {"NAME": "cable", "TYPE": "ELECTRICAL_CABLE", "INPUT": "shore", "CAPACITY": 4, "EFFICIENCY": 1},
+                {
+                    "NAME": "bus",
+                    "TYPE": "ELECTRICAL_BUS",
+                    "INPUT": [{"NAME": "cable", "CAPACITY": 5}, "wind"],
+                    "DISPATCH_STRATEGY": "PRIORITY",
+                },
+                {"NAME": "load", "TYPE": "ELECTRICAL_CONSUMER", "INPUT": "bus", "LOAD": 10},
+            ],
+        }
+    )
+    topology, energy_unit_factories, consumers = energy_network_mapper_factory().map_energy_network(
+        yaml_network, expression_evaluator
+    )
+    simulation = EnergyNetworkSimulation(topology=topology, energy_unit_factories=energy_unit_factories)
+    ids_by_name = {node.get_name(): node.get_id() for node in [*energy_unit_factories, *consumers]}
+    (consumer,) = consumers
+    (connection,) = topology.get_incoming_connections(consumer.get_id())
+    result = simulation.run({connection.id: consumer.get_demand(period)}, period=period)
+
+    def energy(source: str, target: str) -> float:
+        return result.get_energy()[topology.get_connection(ids_by_name[source], ids_by_name[target]).id].value
+
+    # the bus INPUT's CAPACITY override (5) is a rating that exceeds what the cable can actually deliver (4);
+    # the tighter value wins, same as if no override had been declared at all.
+    assert energy("cable", "bus") == pytest.approx(4)
+    assert energy("wind", "bus") == pytest.approx(6)
+
+
+def test_bus_effective_capacity_accounts_for_a_shared_upstream_bottleneck(
+    energy_network_mapper_factory, expression_evaluator_factory
+):
+    """Two cables fed from the same source and reconverging on one bus must not have their capacities summed as
+    if independent: the bus can still only draw as much as the shared source can deliver."""
+    period = Period(start=datetime(2020, 1, 1), end=datetime(2021, 1, 1))
+    expression_evaluator = expression_evaluator_factory.from_periods(periods=[period])
+    yaml_network = YamlEnergyNetwork.model_validate(
+        {
+            "SOURCES": [
+                {"NAME": "shore", "TYPE": "ELECTRICAL_SOURCE", "CAPACITY": 10},
+                {"NAME": "wind", "TYPE": "ELECTRICAL_SOURCE", "CAPACITY": 100},
+            ],
+            "UNITS": [
+                {"NAME": "cable_a", "TYPE": "ELECTRICAL_CABLE", "INPUT": "shore", "EFFICIENCY": 1},
+                {"NAME": "cable_b", "TYPE": "ELECTRICAL_CABLE", "INPUT": "shore", "EFFICIENCY": 1},
+                {
+                    "NAME": "bus1",
+                    "TYPE": "ELECTRICAL_BUS",
+                    "INPUT": ["cable_a", "cable_b"],
+                    "DISPATCH_STRATEGY": "PRIORITY",
+                },
+                {
+                    "NAME": "bus2",
+                    "TYPE": "ELECTRICAL_BUS",
+                    "INPUT": ["bus1", "wind"],
+                    "DISPATCH_STRATEGY": "PRIORITY",
+                },
+                {"NAME": "load", "TYPE": "ELECTRICAL_CONSUMER", "INPUT": "bus2", "LOAD": 15},
+            ],
+        }
+    )
+    topology, energy_unit_factories, consumers = energy_network_mapper_factory().map_energy_network(
+        yaml_network, expression_evaluator
+    )
+    simulation = EnergyNetworkSimulation(topology=topology, energy_unit_factories=energy_unit_factories)
+    ids_by_name = {node.get_name(): node.get_id() for node in [*energy_unit_factories, *consumers]}
+    (consumer,) = consumers
+    (connection,) = topology.get_incoming_connections(consumer.get_id())
+    result = simulation.run({connection.id: consumer.get_demand(period)}, period=period)
+
+    def energy(source: str, target: str) -> float:
+        return result.get_energy()[topology.get_connection(ids_by_name[source], ids_by_name[target]).id].value
+
+    # bus1's effective capacity (as seen by bus2) is bottlenecked by shore's 10 MW rather than cable_a's and
+    # cable_b's individually-unconstrained capacities summed to 20 MW; the remaining 5 MW of the 15 MW demand
+    # spills to wind.
+    assert energy("bus1", "bus2") == pytest.approx(10)
+    assert energy("wind", "bus2") == pytest.approx(5)
+
+
+def test_bus_input_capacity_accounts_for_cable_transmission_loss(
+    energy_network_mapper_factory, expression_evaluator_factory
+):
+    """A lossy cable's effective capacity is the upstream source's capacity scaled by its EFFICIENCY rather than
+    the raw upstream capacity."""
+    period = Period(start=datetime(2020, 1, 1), end=datetime(2021, 1, 1))
+    expression_evaluator = expression_evaluator_factory.from_periods(periods=[period])
+    yaml_network = YamlEnergyNetwork.model_validate(
+        {
+            "SOURCES": [
+                {"NAME": "shore", "TYPE": "ELECTRICAL_SOURCE", "CAPACITY": 10},
+                {"NAME": "wind", "TYPE": "ELECTRICAL_SOURCE", "CAPACITY": 100},
+            ],
+            "UNITS": [
+                {"NAME": "cable", "TYPE": "ELECTRICAL_CABLE", "INPUT": "shore", "EFFICIENCY": 0.5},
+                {
+                    "NAME": "bus",
+                    "TYPE": "ELECTRICAL_BUS",
+                    "INPUT": ["cable", "wind"],
+                    "DISPATCH_STRATEGY": "PRIORITY",
+                },
+                {"NAME": "load", "TYPE": "ELECTRICAL_CONSUMER", "INPUT": "bus", "LOAD": 10},
+            ],
+        }
+    )
+    topology, energy_unit_factories, consumers = energy_network_mapper_factory().map_energy_network(
+        yaml_network, expression_evaluator
+    )
+    simulation = EnergyNetworkSimulation(topology=topology, energy_unit_factories=energy_unit_factories)
+    ids_by_name = {node.get_name(): node.get_id() for node in [*energy_unit_factories, *consumers]}
+    (consumer,) = consumers
+    (connection,) = topology.get_incoming_connections(consumer.get_id())
+    result = simulation.run({connection.id: consumer.get_demand(period)}, period=period)
+
+    def energy(source: str, target: str) -> float:
+        return result.get_energy()[topology.get_connection(ids_by_name[source], ids_by_name[target]).id].value
+
+    # shore's 10 MW arrives at the cable's output scaled by the 0.5 EFFICIENCY, i.e. 5 MW; the remaining
+    # 5 MW of the 10 MW demand spills to wind.
+    assert energy("cable", "bus") == pytest.approx(5)
+    assert energy("wind", "bus") == pytest.approx(5)
+
+
+def test_bus_input_capacity_override_below_the_supplying_units_own_capacity_is_a_real_cap(
+    energy_network_mapper_factory, expression_evaluator_factory
+):
+    """A bus INPUT CAPACITY override tighter than what the supplying unit could otherwise deliver is a real
+    dispatch cap. It's not merely clamped against the physical maximum."""
+    period = Period(start=datetime(2020, 1, 1), end=datetime(2021, 1, 1))
+    expression_evaluator = expression_evaluator_factory.from_periods(periods=[period])
+    yaml_network = YamlEnergyNetwork.model_validate(
+        {
+            "SOURCES": [
+                {"NAME": "shore", "TYPE": "ELECTRICAL_SOURCE", "CAPACITY": 20},
+                {"NAME": "wind", "TYPE": "ELECTRICAL_SOURCE", "CAPACITY": 100},
+            ],
+            "UNITS": [
+                {"NAME": "cable", "TYPE": "ELECTRICAL_CABLE", "INPUT": "shore", "CAPACITY": 10, "EFFICIENCY": 1},
+                {
+                    "NAME": "bus",
+                    "TYPE": "ELECTRICAL_BUS",
+                    "INPUT": [{"NAME": "cable", "CAPACITY": 3}, "wind"],
+                    "DISPATCH_STRATEGY": "PRIORITY",
+                },
+                {"NAME": "load", "TYPE": "ELECTRICAL_CONSUMER", "INPUT": "bus", "LOAD": 10},
+            ],
+        }
+    )
+    topology, energy_unit_factories, consumers = energy_network_mapper_factory().map_energy_network(
+        yaml_network, expression_evaluator
+    )
+    simulation = EnergyNetworkSimulation(topology=topology, energy_unit_factories=energy_unit_factories)
+    ids_by_name = {node.get_name(): node.get_id() for node in [*energy_unit_factories, *consumers]}
+    (consumer,) = consumers
+    (connection,) = topology.get_incoming_connections(consumer.get_id())
+    result = simulation.run({connection.id: consumer.get_demand(period)}, period=period)
+
+    def energy(source: str, target: str) -> float:
+        return result.get_energy()[topology.get_connection(ids_by_name[source], ids_by_name[target]).id].value
+
+    # cable could physically deliver 10 MW, but the bus INPUT's override of 3 MW is a real cap on the non-last
+    # input; the remaining 7 MW of the 10 MW demand spills to wind.
+    assert energy("cable", "bus") == pytest.approx(3)
+    assert energy("wind", "bus") == pytest.approx(7)
+
+
+def test_last_bus_input_capacity_override_does_not_limit_actual_dispatch(
+    energy_network_mapper_factory, expression_evaluator_factory
+):
+    """The last bus INPUT in priority order always receives whatever demand is left over, regardless of its own
+    declared CAPACITY override or physical capacity: PriorityDispatch.allocate gives it the full remainder."""
+    period = Period(start=datetime(2020, 1, 1), end=datetime(2021, 1, 1))
+    expression_evaluator = expression_evaluator_factory.from_periods(periods=[period])
+    yaml_network = YamlEnergyNetwork.model_validate(
+        {
+            "SOURCES": [
+                {"NAME": "shore", "TYPE": "ELECTRICAL_SOURCE", "CAPACITY": 20},
+                {"NAME": "wind", "TYPE": "ELECTRICAL_SOURCE", "CAPACITY": 100},
+            ],
+            "UNITS": [
+                {"NAME": "cable", "TYPE": "ELECTRICAL_CABLE", "INPUT": "shore", "EFFICIENCY": 1},
+                {
+                    "NAME": "bus",
+                    "TYPE": "ELECTRICAL_BUS",
+                    "INPUT": [{"NAME": "wind", "CAPACITY": 2}, {"NAME": "cable", "CAPACITY": 1}],
+                    "DISPATCH_STRATEGY": "PRIORITY",
+                },
+                {"NAME": "load", "TYPE": "ELECTRICAL_CONSUMER", "INPUT": "bus", "LOAD": 5},
+            ],
+        }
+    )
+    topology, energy_unit_factories, consumers = energy_network_mapper_factory().map_energy_network(
+        yaml_network, expression_evaluator
+    )
+    simulation = EnergyNetworkSimulation(topology=topology, energy_unit_factories=energy_unit_factories)
+    ids_by_name = {node.get_name(): node.get_id() for node in [*energy_unit_factories, *consumers]}
+    (consumer,) = consumers
+    (connection,) = topology.get_incoming_connections(consumer.get_id())
+    result = simulation.run({connection.id: consumer.get_demand(period)}, period=period)
+
+    def energy(source: str, target: str) -> float:
+        return result.get_energy()[topology.get_connection(ids_by_name[source], ids_by_name[target]).id].value
+
+    # wind (non-last) is capped at its 2 MW override; cable (last) declares an override of only 1 MW, but since it
+    # is last in priority order it still receives the full 3 MW remainder rather than just 1 MW.
+    assert energy("wind", "bus") == pytest.approx(2)
+    assert energy("cable", "bus") == pytest.approx(3)
+
+
+def test_non_last_bus_inputs_sharing_an_upstream_bottleneck_split_correctly(
+    energy_network_mapper_factory, expression_evaluator_factory
+):
+    """Two non-last bus INPUTs fed from the same upstream source must have their dispatch limits computed
+    sequentially (marginal to priority order) rather than independently, or both could report the full shared
+    capacity and dispatch would over-draw the shared source."""
+    period = Period(start=datetime(2020, 1, 1), end=datetime(2021, 1, 1))
+    expression_evaluator = expression_evaluator_factory.from_periods(periods=[period])
+    yaml_network = YamlEnergyNetwork.model_validate(
+        {
+            "SOURCES": [
+                {"NAME": "shore", "TYPE": "ELECTRICAL_SOURCE", "CAPACITY": 10},
+                {"NAME": "wind", "TYPE": "ELECTRICAL_SOURCE", "CAPACITY": 100},
+            ],
+            "UNITS": [
+                {"NAME": "cable_a", "TYPE": "ELECTRICAL_CABLE", "INPUT": "shore", "EFFICIENCY": 1},
+                {"NAME": "cable_b", "TYPE": "ELECTRICAL_CABLE", "INPUT": "shore", "EFFICIENCY": 1},
+                {
+                    "NAME": "bus",
+                    "TYPE": "ELECTRICAL_BUS",
+                    "INPUT": [{"NAME": "cable_a", "CAPACITY": 6}, "cable_b", "wind"],
+                    "DISPATCH_STRATEGY": "PRIORITY",
+                },
+                {"NAME": "load", "TYPE": "ELECTRICAL_CONSUMER", "INPUT": "bus", "LOAD": 15},
+            ],
+        }
+    )
+    topology, energy_unit_factories, consumers = energy_network_mapper_factory().map_energy_network(
+        yaml_network, expression_evaluator
+    )
+    simulation = EnergyNetworkSimulation(topology=topology, energy_unit_factories=energy_unit_factories)
+    ids_by_name = {node.get_name(): node.get_id() for node in [*energy_unit_factories, *consumers]}
+    (consumer,) = consumers
+    (connection,) = topology.get_incoming_connections(consumer.get_id())
+    result = simulation.run({connection.id: consumer.get_demand(period)}, period=period)
+
+    def energy(source: str, target: str) -> float:
+        return result.get_energy()[topology.get_connection(ids_by_name[source], ids_by_name[target]).id].value
+
+    # cable_a (priority 1) claims its 6 MW override first; cable_b (priority 2) can only draw what's left of the
+    # shared 10 MW shore capacity, i.e. 4 MW rather than another independent 10 MW; wind (last) takes the
+    # remaining 5 MW.
+    assert energy("cable_a", "bus") == pytest.approx(6)
+    assert energy("cable_b", "bus") == pytest.approx(4)
+    assert energy("wind", "bus") == pytest.approx(5)
+
+
 SHORE_AND_WIND = {
     "SOURCES": [
         {"NAME": "shore", "TYPE": "ELECTRICAL_SOURCE", "CAPACITY": 20},

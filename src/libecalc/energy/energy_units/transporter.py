@@ -1,4 +1,5 @@
 import abc
+from typing import ClassVar
 
 from libecalc.energy import ElectricalPower, Energy, EnergyUnit, EnergyUnitId, MechanicalPower
 from libecalc.energy.energy_failure import EnergyFailure, capacity_failures, check_capacity
@@ -50,6 +51,8 @@ class Transporter(EnergyUnit, abc.ABC):
 class ElectricalCable(Transporter):
     """Electrical cable with transmission loss (e.g. subsea cable from shore)."""
 
+    DEFAULT_LOSS_FRACTION: ClassVar[float] = 0.0
+
     def __init__(
         self,
         name: str,
@@ -67,7 +70,7 @@ class ElectricalCable(Transporter):
             capacity=capacity,
             energy_unit_id=energy_unit_id,
         )
-        self._loss_fraction = loss_fraction if loss_fraction is not None else 0.0
+        self._loss_fraction = loss_fraction if loss_fraction is not None else self.DEFAULT_LOSS_FRACTION
 
     @classmethod
     def get_energy_type(cls) -> type[ElectricalPower]:
