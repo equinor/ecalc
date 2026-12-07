@@ -1,5 +1,21 @@
 # Changelog
 
+## [15.12.0](https://github.com/equinor/ecalc/compare/v15.11.0...v15.12.0) (2026-12-07)
+
+
+### ⚠ BREAKING CHANGES
+
+* **ecalc-neqsim-wrapper:** Py4JConfig.download_jar has been removed and NeqSim.jar is no longer shipped with libecalc. The jar is downloaded to Py4JConfig.cache_dir (default ~/.cache/neqsim) on first use, so network access is required unless the cache is pre-seeded.
+
+### Features
+
+* **ecalc-neqsim-wrapper:** always download NeqSim jar, drop bundled jar ([4e31ad1](https://github.com/equinor/ecalc/commit/4e31ad1ef06b2a083f20eac2b16ada8b3a9287ed))
+
+
+### Miscellaneous Chores
+
+* update README with java version ([e27ed96](https://github.com/equinor/ecalc/commit/e27ed9692c2aaaa95b5cf88884fd9778183f7015))
+
 ## [15.11.0](https://github.com/equinor/ecalc/compare/v15.10.0...v15.11.0) (2026-12-07)
 
 
