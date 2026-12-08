@@ -228,7 +228,9 @@ def test_incompatible_strategies_raises_validation_exception(process_simulation_
     yaml_simulation, pipeline_references = _build_simulation_with_pipeline(_simple_pipeline())
 
     # Use incompatible combinations
-    constraint = yaml_simulation.targets["train_1"].constraints[0]
+    pipeline_name = yaml_simulation.targets[0]
+
+    constraint = yaml_simulation.constraints[pipeline_name][0]
     constraint.anti_surge = "INDIVIDUAL_ASV"
     constraint.pressure_control = "COMMON_ASV"
 
@@ -244,7 +246,9 @@ def test_incompatible_common_asv_with_individual_asv_rate(process_simulation_map
     """Test that COMMON_ASV anti-surge + INDIVIDUAL_ASV_RATE pressure control raises exception."""
     yaml_simulation, pipeline_references = _build_simulation_with_pipeline(_simple_pipeline())
 
-    constraint = yaml_simulation.targets["train_1"].constraints[0]
+    pipeline_name = yaml_simulation.targets[0]
+
+    constraint = yaml_simulation.constraints[pipeline_name][0]
     constraint.anti_surge = "COMMON_ASV"
     constraint.pressure_control = "INDIVIDUAL_ASV_RATE"
 
@@ -257,7 +261,9 @@ def test_incompatible_common_asv_with_individual_asv_pressure(process_simulation
     """Test that COMMON_ASV anti-surge + INDIVIDUAL_ASV_PRESSURE pressure control raises exception."""
     yaml_simulation, pipeline_references = _build_simulation_with_pipeline(_simple_pipeline())
 
-    constraint = yaml_simulation.targets["train_1"].constraints[0]
+    pipeline_name = yaml_simulation.targets[0]
+
+    constraint = yaml_simulation.constraints[pipeline_name][0]
     constraint.anti_surge = "COMMON_ASV"
     constraint.pressure_control = "INDIVIDUAL_ASV_PRESSURE"
 
@@ -271,7 +277,9 @@ def test_compatible_strategies_succeeds(process_simulation_mapper_factory):
     yaml_simulation, pipeline_references = _build_simulation_with_pipeline(_simple_pipeline())
 
     # Use compatible combinations
-    constraint = yaml_simulation.targets["train_1"].constraints[0]
+    pipeline_name = yaml_simulation.targets[0]
+
+    constraint = yaml_simulation.constraints[pipeline_name][0]
     constraint.anti_surge = "INDIVIDUAL_ASV"
     constraint.pressure_control = "INDIVIDUAL_ASV_PRESSURE"
 
@@ -362,7 +370,7 @@ def test_mapper_builds_multiple_process_problem_sections(process_simulation_mapp
         pressure_control="INDIVIDUAL_ASV_RATE",
         anti_surge=AntiSurgeType.INDIVIDUAL_ASV,
     )
-    yaml_simulation.targets[yaml_pipeline.name].constraints.insert(0, constraint)
+    yaml_simulation.constraints[yaml_pipeline.name].insert(0, constraint)
 
     pipelines, simulation = process_simulation_mapper_factory(refs).map_process_simulation(
         yaml_process_simulation=yaml_simulation,

@@ -289,19 +289,18 @@ def _invalid(model_data: dict, model_factory) -> str:
 
 def test_rejects_unknown_target(model_factory):
     model_data = _model_data()
-    simulation = model_data["PUMP_SIMULATIONS"][0]
-    simulation["TARGETS"]["unknown_line"] = simulation["TARGETS"].pop(LINE_B)
-    simulation["STREAM_DISTRIBUTION"]["SETTINGS"] = [{"RATE_FRACTIONS": {LINE_A: 0.5, "unknown_line": 0.5}}]
+    model_data["PUMP_SIMULATIONS"][0]["TARGETS"] = [LINE_A, "unknown_line"]
 
     assert "unknown_line" in _invalid(model_data, model_factory)
 
 
-def test_rejects_rate_fraction_for_other_than_target(model_factory):
+def test_rejects_constraint_for_other_than_target(model_factory):
     model_data = _model_data()
     simulation = model_data["PUMP_SIMULATIONS"][0]
-    del simulation["TARGETS"][LINE_B]
+    simulation["TARGETS"] = [LINE_A]
+    simulation["STREAM_DISTRIBUTION"]["SETTINGS"] = [{"RATE_FRACTIONS": {LINE_A: 1}}]
 
-    assert f"{LINE_B} not in TARGETS" in _invalid(model_data, model_factory)
+    assert f"CONSTRAINTS for '{LINE_B}', which is not one of its TARGETS" in _invalid(model_data, model_factory)
 
 
 def _two_pump_model_data(constraints: list[dict]) -> dict:
@@ -316,7 +315,7 @@ def _two_pump_model_data(constraints: list[dict]) -> dict:
         .with_pump_item(PUMP_C, PUMP_MODEL_A)
         .validate()
     )
-    model_data["PUMP_SIMULATIONS"][0]["TARGETS"][LINE_A]["CONSTRAINTS"] = constraints
+    model_data["PUMP_SIMULATIONS"][0]["CONSTRAINTS"][LINE_A] = constraints
     return model_data
 
 
@@ -400,7 +399,7 @@ def test_requires_a_constraint_for_every_pump(model_factory):
 
 def test_requires_a_constraint_for_the_pipeline(model_factory):
     model_data = _model_data()
-    model_data["PUMP_SIMULATIONS"][0]["TARGETS"][LINE_B]["CONSTRAINTS"] = []
+    model_data["PUMP_SIMULATIONS"][0]["CONSTRAINTS"][LINE_B] = []
 
     assert f"Missing a constraint for: {PUMP_B}." in _invalid(model_data, model_factory)
 

@@ -96,7 +96,7 @@ def test_rejects_rebundle_not_targeting_a_compressor_in_the_pipeline(change_targ
 )
 def test_rejects_constraint_not_on_a_compressor_in_the_pipeline(process_unit):
     data = _asset_data()
-    data["PROCESS_SIMULATIONS"][0]["TARGETS"]["train_a"]["CONSTRAINTS"][0]["PROCESS_UNIT"] = process_unit
+    data["PROCESS_SIMULATIONS"][0]["CONSTRAINTS"]["train_a"][0]["PROCESS_UNIT"] = process_unit
     with pytest.raises(
         ValidationError,
         match=f"CONSTRAINTS PROCESS_UNIT '{process_unit}' of process simulation 'sim' is not a compressor in process "

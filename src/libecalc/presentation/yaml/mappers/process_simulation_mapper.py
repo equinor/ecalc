@@ -299,7 +299,7 @@ class ProcessSimulationMapper:
         section_builder = ProcessSectionBuilder()
         # Created on each call, not shared: a shaft holds its connected compressors.
         shafts: dict[EquipmentId, TimeSeriesShaftConfigurationHandler] = {}
-        for yaml_compressor_train_item, yaml_target in yaml_process_simulation.targets.items():
+        for yaml_compressor_train_item in yaml_process_simulation.targets:
             problem_configuration_handlers: list[TimeSeriesConfigurationHandler] = []
             item = self._resolve_pipeline_reference(yaml_compressor_train_item)
             process_unit_map: dict[ProcessUnitId, TimeSeriesProcessUnit] = {}
@@ -376,7 +376,7 @@ class ProcessSimulationMapper:
             # from section, and keep track of them at pipeline level
             process_pipeline_sections: list[ProcessPipelineSection] = []
             process_problem_sections: list[ProcessProblemSection] = []
-            pipeline_constraints = yaml_target.constraints
+            pipeline_constraints = yaml_process_simulation.constraints.get(item.name)
 
             if not pipeline_constraints:
                 raise EcalcValidationException(f"Missing constraint for process system '{item.name}'")
@@ -462,6 +462,13 @@ class ProcessSimulationMapper:
                     process_pipeline_id=process_pipeline.get_id(),
                 )
             )
+
+        for process_pipeline_reference in yaml_process_simulation.constraints:
+            process_pipeline_id = process_pipeline_reference_to_id_map.get(process_pipeline_reference)
+            if process_pipeline_id is None:
+                raise EcalcValidationException(
+                    f"Constraint specified for unknown process system '{process_pipeline_reference}'"
+                )
 
         yaml_stream_distribution = yaml_process_simulation.stream_distribution
 

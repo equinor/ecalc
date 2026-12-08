@@ -40,14 +40,6 @@
     {
       "kind": "changed",
       "path": [
-        "PROCESS_SIMULATIONS",
-        "TARGETS"
-      ],
-      "description": "A map keyed by process pipeline name instead of a list. Each target holds its CONSTRAINTS."
-    },
-    {
-      "kind": "changed",
-      "path": [
         "PUMPS"
       ],
       "description": "Names must be unique."
@@ -86,44 +78,6 @@
         "INLET_STREAMS"
       ],
       "description": "A map keyed by pump pipeline name instead of a list in the order of TARGETS. There must be one entry per target."
-    },
-    {
-      "kind": "changed",
-      "path": [
-        "PUMP_SIMULATIONS",
-        "TARGETS"
-      ],
-      "description": "A map keyed by pump pipeline name instead of a list. Each target holds its CONSTRAINTS."
-    },
-    {
-      "kind": "removed",
-      "path": [
-        "PROCESS_SIMULATIONS",
-        "CONSTRAINTS"
-      ],
-      "description": "Move the constraints of each target under that target in TARGETS.",
-      "replaced_by": [
-        [
-          "PROCESS_SIMULATIONS",
-          "TARGETS",
-          "CONSTRAINTS"
-        ]
-      ]
-    },
-    {
-      "kind": "removed",
-      "path": [
-        "PUMP_SIMULATIONS",
-        "CONSTRAINTS"
-      ],
-      "description": "Move the constraints of each target under that target in TARGETS.",
-      "replaced_by": [
-        [
-          "PUMP_SIMULATIONS",
-          "TARGETS",
-          "CONSTRAINTS"
-        ]
-      ]
     }
   ]
 }

@@ -13,14 +13,13 @@ from libecalc.presentation.yaml.yaml_types.process.yaml_stream_distribution impo
     YamlStreamDistribution,
     validate_keys_match_targets,
 )
-from libecalc.presentation.yaml.yaml_types.yaml_compressor import CompressorReference
 from libecalc.process.process_solver.anti_surge.anti_surge_strategy import AntiSurgeType
 from libecalc.process.process_solver.pressure_control.pressure_control_strategy import PressureControlType
 
 
 class YamlProcessConstraint(YamlBase):
     process_unit: Annotated[
-        CompressorReference | None,
+        InstanceReference | None,
         Field(
             title="PROCESS_UNIT",
             description="The COMPRESSOR of a compressor process unit in this pipeline. The pipeline is split after "
@@ -50,26 +49,20 @@ class YamlProcessConstraint(YamlBase):
     ]
 
 
-class YamlProcessTarget(YamlBase):
-    constraints: Annotated[
-        list[YamlProcessConstraint],
-        Field(
-            title="CONSTRAINTS",
-            description="Constraints for this process pipeline.",
-        ),
-    ]
-
-
 class YamlProcessSimulation(YamlBase):
     name: str
     targets: Annotated[
-        dict[InstanceReference, YamlProcessTarget],
-        Field(
-            title="TARGETS",
-            description="The process pipelines in PROCESS_PIPELINES to simulate together. Key is the pipeline name.",
-        ),
+        list[InstanceReference],
+        Field(title="TARGETS"),
     ]
     stream_distribution: YamlStreamDistribution
+    constraints: Annotated[
+        dict[InstanceReference, list[YamlProcessConstraint]],
+        Field(
+            title="CONSTRAINTS",
+            description="Constraints per target. Key is pipeline name, value is list of constraints.",
+        ),
+    ]
 
     @model_validator(mode="after")
     def validate_stream_distribution(self):

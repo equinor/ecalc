@@ -29,7 +29,6 @@ from libecalc.presentation.yaml.yaml_types.pump.yaml_pump_simulation import (
     YamlPumpIndividualStreamDistribution,
     YamlPumpPressureControl,
     YamlPumpSimulation,
-    YamlPumpTarget,
 )
 from libecalc.presentation.yaml.yaml_types.yaml_data_or_file import YamlFile
 from libecalc.presentation.yaml.yaml_types.yaml_pump import PumpReference, YamlPump
@@ -316,15 +315,16 @@ class YamlPumpConstraintBuilder(Builder[YamlPumpConstraint]):
 class YamlPumpSimulationBuilder(Builder[YamlPumpSimulation]):
     def __init__(self):
         self.name: str | None = None
-        self.targets: dict[InstanceReference, YamlPumpTarget] = {}
+        self.targets: list[InstanceReference] = []
         self.stream_distribution = None
+        self.constraints: dict[InstanceReference, list[YamlPumpConstraint]] = {}
 
     def with_name(self, name: str) -> Self:
         self.name = name
         return self
 
-    def with_target(self, target: InstanceReference, constraints: list[YamlPumpConstraint] | None = None) -> Self:
-        self.targets[target] = YamlPumpTarget(constraints=constraints or [])
+    def with_target(self, target: InstanceReference) -> Self:
+        self.targets.append(target)
         return self
 
     def with_stream_distribution(
@@ -333,21 +333,24 @@ class YamlPumpSimulationBuilder(Builder[YamlPumpSimulation]):
         self.stream_distribution = stream_distribution
         return self
 
+    def with_constraint(self, pipeline_name: InstanceReference, constraints: list[YamlPumpConstraint]) -> Self:
+        self.constraints[pipeline_name] = constraints
+        return self
+
     def with_pipeline(
         self,
         pipeline: YamlPumpPipeline,
         outlet_pressure: YamlExpressionType = 240.0,
         pressure_control: YamlPumpPressureControl = YamlPumpPressureControl.NONE,
     ) -> Self:
-        return self.with_target(
-            pipeline.name,
-            [
-                YamlPumpConstraintBuilder()
-                .with_outlet_pressure(outlet_pressure)
-                .with_pressure_control(pressure_control)
-                .validate()
-            ],
-        )
+        self.targets.append(pipeline.name)
+        self.constraints[pipeline.name] = [
+            YamlPumpConstraintBuilder()
+            .with_outlet_pressure(outlet_pressure)
+            .with_pressure_control(pressure_control)
+            .validate()
+        ]
+        return self
 
     def with_test_data(self) -> Self:
         self.name = "DefaultPumpSimulation"

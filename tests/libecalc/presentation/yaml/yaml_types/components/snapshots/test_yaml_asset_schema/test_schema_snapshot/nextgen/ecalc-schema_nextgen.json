@@ -2549,7 +2549,7 @@
                 "PROCESS_UNIT": {
                     "anyOf": [
                         {
-                            "$ref": "#/$defs/CompressorReference"
+                            "$ref": "#/$defs/InstanceReference"
                         },
                         {
                             "type": "null"
@@ -2633,6 +2633,20 @@
         "YamlProcessSimulation": {
             "additionalProperties": false,
             "properties": {
+                "CONSTRAINTS": {
+                    "additionalProperties": {
+                        "items": {
+                            "$ref": "#/$defs/YamlProcessConstraint"
+                        },
+                        "type": "array"
+                    },
+                    "description": "Constraints per target. Key is pipeline name, value is list of constraints.",
+                    "propertyNames": {
+                        "$ref": "#/$defs/InstanceReference"
+                    },
+                    "title": "CONSTRAINTS",
+                    "type": "object"
+                },
                 "NAME": {
                     "title": "Name",
                     "type": "string"
@@ -2656,41 +2670,20 @@
                     "title": "Stream Distribution"
                 },
                 "TARGETS": {
-                    "additionalProperties": {
-                        "$ref": "#/$defs/YamlProcessTarget"
-                    },
-                    "description": "The process pipelines in PROCESS_PIPELINES to simulate together. Key is the pipeline name.",
-                    "propertyNames": {
+                    "items": {
                         "$ref": "#/$defs/InstanceReference"
                     },
                     "title": "TARGETS",
-                    "type": "object"
+                    "type": "array"
                 }
             },
             "required": [
                 "NAME",
                 "TARGETS",
-                "STREAM_DISTRIBUTION"
-            ],
-            "title": "YamlProcessSimulation",
-            "type": "object"
-        },
-        "YamlProcessTarget": {
-            "additionalProperties": false,
-            "properties": {
-                "CONSTRAINTS": {
-                    "description": "Constraints for this process pipeline.",
-                    "items": {
-                        "$ref": "#/$defs/YamlProcessConstraint"
-                    },
-                    "title": "CONSTRAINTS",
-                    "type": "array"
-                }
-            },
-            "required": [
+                "STREAM_DISTRIBUTION",
                 "CONSTRAINTS"
             ],
-            "title": "YamlProcessTarget",
+            "title": "YamlProcessSimulation",
             "type": "object"
         },
         "YamlPump": {
@@ -3004,6 +2997,20 @@
         "YamlPumpSimulation": {
             "additionalProperties": false,
             "properties": {
+                "CONSTRAINTS": {
+                    "additionalProperties": {
+                        "items": {
+                            "$ref": "#/$defs/YamlPumpConstraint"
+                        },
+                        "type": "array"
+                    },
+                    "description": "Constraints per target. Key is the pump pipeline name.",
+                    "propertyNames": {
+                        "$ref": "#/$defs/InstanceReference"
+                    },
+                    "title": "CONSTRAINTS",
+                    "type": "object"
+                },
                 "NAME": {
                     "description": "Name of the pump simulation.",
                     "title": "NAME",
@@ -3029,41 +3036,21 @@
                     "title": "STREAM_DISTRIBUTION"
                 },
                 "TARGETS": {
-                    "additionalProperties": {
-                        "$ref": "#/$defs/YamlPumpTarget"
-                    },
-                    "description": "The pump pipelines in PUMP_PIPELINES to simulate together. Key is the pump pipeline name.",
-                    "propertyNames": {
+                    "description": "The pump pipelines in PUMP_PIPELINES to simulate together.",
+                    "items": {
                         "$ref": "#/$defs/InstanceReference"
                     },
                     "title": "TARGETS",
-                    "type": "object"
+                    "type": "array"
                 }
             },
             "required": [
                 "NAME",
                 "TARGETS",
-                "STREAM_DISTRIBUTION"
-            ],
-            "title": "PUMP_SIMULATION",
-            "type": "object"
-        },
-        "YamlPumpTarget": {
-            "additionalProperties": false,
-            "properties": {
-                "CONSTRAINTS": {
-                    "description": "Constraints for this pump pipeline, one per pump.",
-                    "items": {
-                        "$ref": "#/$defs/YamlPumpConstraint"
-                    },
-                    "title": "CONSTRAINTS",
-                    "type": "array"
-                }
-            },
-            "required": [
+                "STREAM_DISTRIBUTION",
                 "CONSTRAINTS"
             ],
-            "title": "PUMP_TARGET",
+            "title": "PUMP_SIMULATION",
             "type": "object"
         },
         "YamlRateCurve": {

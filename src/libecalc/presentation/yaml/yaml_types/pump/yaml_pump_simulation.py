@@ -93,29 +93,21 @@ class YamlPumpConstraint(YamlBase):
     ] = YamlPumpPressureControl.NONE
 
 
-class YamlPumpTarget(YamlBase):
-    model_config = ConfigDict(title="PUMP_TARGET")
-
-    constraints: Annotated[
-        list[YamlPumpConstraint],
-        Field(title="CONSTRAINTS", description="Constraints for this pump pipeline, one per pump."),
-    ]
-
-
 class YamlPumpSimulation(YamlBase):
     model_config = ConfigDict(title="PUMP_SIMULATION")
 
     name: Annotated[str, Field(title="NAME", description="Name of the pump simulation.")]
     targets: Annotated[
-        dict[InstanceReference, YamlPumpTarget],
-        Field(
-            title="TARGETS",
-            description="The pump pipelines in PUMP_PIPELINES to simulate together. Key is the pump pipeline name.",
-        ),
+        list[InstanceReference],
+        Field(title="TARGETS", description="The pump pipelines in PUMP_PIPELINES to simulate together."),
     ]
     stream_distribution: Annotated[
         YamlPumpStreamDistribution,
         Field(title="STREAM_DISTRIBUTION", description="How the inlet rate is distributed over the targets."),
+    ]
+    constraints: Annotated[
+        dict[InstanceReference, list[YamlPumpConstraint]],
+        Field(title="CONSTRAINTS", description="Constraints per target. Key is the pump pipeline name."),
     ]
 
     @model_validator(mode="after")

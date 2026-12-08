@@ -21,10 +21,12 @@ from libecalc.presentation.yaml.yaml_types.process.yaml_process_pipeline import 
     PipelineEventChangeType,
     YamlPipelineChange,
 )
+from libecalc.presentation.yaml.yaml_types.process.yaml_process_simulation import YamlProcessConstraint
 from libecalc.presentation.yaml.yaml_types.process.yaml_stream_distribution import (
     YamlOverflow,
 )
 from libecalc.presentation.yaml.yaml_types.yaml_shaft import YamlShaft
+from libecalc.process.process_solver.anti_surge.anti_surge_strategy import AntiSurgeType
 from libecalc.testing.process_builders import (
     YamlCommonStreamDistributionBuilder,
     YamlCompressorModelChartBuilder,
@@ -107,8 +109,52 @@ Validation error
 """)
 
 
-class TestTargetConstraints:
-    """Tests for the constraints of each target pipeline."""
+class TestConstraintReferencesInvalid:
+    """Tests for when constraint keys don't match target pipelines."""
+
+    @pytest.mark.snapshot
+    @pytest.mark.inlinesnapshot
+    def test_constraint_for_nonexistent_pipeline(self, yaml_model_factory):
+        """A constraint key referencing a pipeline not in targets should produce a clear error."""
+        pipeline = _build_pipeline("train_1")
+
+        constraint = YamlProcessConstraint(
+            process_unit="compressor",
+            outlet_pressure=100.0,
+            pressure_control="DOWNSTREAM_CHOKE",
+            anti_surge=AntiSurgeType.INDIVIDUAL_ASV,
+        )
+
+        simulation = (
+            YamlProcessSimulationBuilder()
+            .with_name("my_sim")
+            .with_pipeline(pipeline)
+            .with_constraint("nonexistent_pipeline", [constraint])
+            .with_stream_distribution(YamlCommonStreamDistributionBuilder().with_test_data(pipeline.name).validate())
+        ).validate()
+
+        asset = (
+            YamlAssetBuilder()
+            .with_test_data()
+            .with_shafts(_shafts_for(pipeline))
+            .with_compressors(compressors_in(pipeline))
+            .with_process_pipelines([pipeline])
+            .with_process_simulations([simulation])
+            .with_definitions(YamlDefinitionsBuilder().with_test_data().validate())
+        ).validate()
+
+        model = yaml_model_factory(configuration=_asset_to_stream(asset), resources={}, nextgen=True)
+
+        with pytest.raises(ModelValidationException) as exc_info:
+            model.get_process_simulations()
+
+        assert str(exc_info.value) == snapshot("""\
+Validation error
+
+	Object starting on line 50
+	Location: PROCESS_SIMULATIONS.my_sim
+	Message: Invalid process reference 'nonexistent_pipeline'. Available references: train_1, my_sim
+""")
 
     @pytest.mark.snapshot
     @pytest.mark.inlinesnapshot
@@ -121,7 +167,7 @@ class TestTargetConstraints:
             YamlProcessSimulationBuilder()
             .with_name("my_sim")
             .with_pipeline(pipeline_1)
-            .with_target("train_2")
+            .with_target("train_2")  # add target but no constraint for train_2
             .with_stream_distribution(
                 YamlCommonStreamDistributionBuilder()
                 .with_test_data()

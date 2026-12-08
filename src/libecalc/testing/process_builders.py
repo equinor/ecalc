@@ -33,7 +33,6 @@ from libecalc.presentation.yaml.yaml_types.process.yaml_process_references impor
 from libecalc.presentation.yaml.yaml_types.process.yaml_process_simulation import (
     YamlProcessConstraint,
     YamlProcessSimulation,
-    YamlProcessTarget,
 )
 from libecalc.presentation.yaml.yaml_types.process.yaml_process_units import (
     YamlCompressorChart,
@@ -483,8 +482,9 @@ class YamlCommonStreamDistributionBuilder(Builder[YamlCommonStreamDistribution])
 class YamlProcessSimulationBuilder(Builder[YamlProcessSimulation]):
     def __init__(self):
         self.name: str | None = None
-        self.targets: dict[InstanceReference, YamlProcessTarget] = {}
+        self.targets: list[InstanceReference] = []
         self.stream_distribution = None
+        self.constraints: dict[InstanceReference, list[YamlProcessConstraint]] = {}
         self._pipelines: dict[str, YamlProcessPipeline] = {}
 
     def with_name(self, name: str) -> Self:
@@ -505,28 +505,31 @@ class YamlProcessSimulationBuilder(Builder[YamlProcessSimulation]):
         anti_surge: AntiSurgeType = AntiSurgeType.INDIVIDUAL_ASV,
         outlet_pressure: YamlExpressionType = 100.0,
     ) -> Self:
+        self.targets.append(pipeline.name)
         self._pipelines[pipeline.name] = pipeline
         last_unit = pipeline.process_units[-1]
-        return self.with_target(
-            pipeline.name,
-            [
-                YamlProcessConstraint(
-                    process_unit=last_unit.get_instance_reference()
-                    if isinstance(last_unit, YamlCompressorProcessUnitInstance)
-                    else None,
-                    outlet_pressure=outlet_pressure,
-                    pressure_control=pressure_control,
-                    anti_surge=anti_surge,
-                )
-            ],
-        )
+        self.constraints[pipeline.name] = [
+            YamlProcessConstraint(
+                process_unit=last_unit.get_instance_reference()
+                if isinstance(last_unit, YamlCompressorProcessUnitInstance)
+                else None,
+                outlet_pressure=outlet_pressure,
+                pressure_control=pressure_control,
+                anti_surge=anti_surge,
+            )
+        ]
+        return self
 
-    def with_target(
+    def with_target(self, target: InstanceReference) -> Self:
+        self.targets.append(target)
+        return self
+
+    def with_constraint(
         self,
-        target: InstanceReference,
-        constraints: list[YamlProcessConstraint] | None = None,
+        pipeline_name: InstanceReference,
+        constraints: list[YamlProcessConstraint],
     ) -> Self:
-        self.targets[target] = YamlProcessTarget(constraints=constraints or [])
+        self.constraints[pipeline_name] = constraints
         return self
 
     def with_test_data(self) -> Self:

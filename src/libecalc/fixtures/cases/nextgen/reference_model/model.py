@@ -325,7 +325,10 @@ def _pump_simulation():
     return (
         YamlPumpSimulationBuilder()
         .with_name("water_injection_simulation")
-        .with_target(
+        .with_target(PUMP_PIPELINE_NAMES[0])
+        .with_target(PUMP_PIPELINE_NAMES[1])
+        .with_stream_distribution(stream_distribution)
+        .with_constraint(
             PUMP_PIPELINE_NAMES[0],
             [
                 YamlPumpConstraintBuilder()
@@ -334,7 +337,7 @@ def _pump_simulation():
                 .validate()
             ],
         )
-        .with_target(
+        .with_constraint(
             PUMP_PIPELINE_NAMES[1],
             [
                 YamlPumpConstraintBuilder()
@@ -343,7 +346,6 @@ def _pump_simulation():
                 .validate()
             ],
         )
-        .with_stream_distribution(stream_distribution)
         .validate()
     )
 
@@ -479,9 +481,9 @@ def _process_simulation():
     )
 
     builder = YamlProcessSimulationBuilder().with_name("main_export_simulation")
-    for train_name in train_names:
-        builder = builder.with_target(
-            train_name,
+    for train_number in _train_numbers():
+        builder = builder.with_target(_train_name(train_number)).with_constraint(
+            _train_name(train_number),
             [
                 YamlProcessConstraint(
                     outlet_pressure=200.0,

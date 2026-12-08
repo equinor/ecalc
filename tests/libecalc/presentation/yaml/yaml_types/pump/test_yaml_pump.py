@@ -69,16 +69,7 @@ PUMP_PIPELINES:
         MODEL: pump_model_b
 PUMP_SIMULATIONS:
   - NAME: pump_simulation
-    TARGETS:
-      line_a:
-        CONSTRAINTS:
-          - OUTLET_PRESSURE: 240
-      line_b:
-        CONSTRAINTS:
-          - OUTLET_PRESSURE: 205
-      line_c:
-        CONSTRAINTS:
-          - OUTLET_PRESSURE: 190
+    TARGETS: [line_a, line_b, line_c]
     STREAM_DISTRIBUTION:
       METHOD: COMMON_STREAM
       INLET_STREAM:
@@ -92,6 +83,13 @@ PUMP_SIMULATIONS:
       SETTINGS:
         - RATE_FRACTIONS: {line_a: 0, line_b: 1, line_c: 0}
         - RATE_FRACTIONS: {line_a: 0.5, line_b: 0, line_c: 0.5}
+    CONSTRAINTS:
+      line_a:
+        - OUTLET_PRESSURE: 240
+      line_b:
+        - OUTLET_PRESSURE: 205
+      line_c:
+        - OUTLET_PRESSURE: 190
 """
 
 
@@ -127,14 +125,14 @@ def test_nextgen_asset_with_pump_sections(model_data):
     assert pump_unit.model == "pump_model_b"
 
     [simulation] = asset.pump_simulations
-    assert list(simulation.targets) == ["line_a", "line_b", "line_c"]
+    assert simulation.targets == ["line_a", "line_b", "line_c"]
     assert isinstance(simulation.stream_distribution, YamlPumpCommonStreamDistribution)
     assert simulation.stream_distribution.inlet_stream.rate.value == "SIM;RATE_A {+} SIM;RATE_B"
     assert [setting.rate_fractions for setting in simulation.stream_distribution.settings] == [
         {"line_a": 0, "line_b": 1, "line_c": 0},
         {"line_a": 0.5, "line_b": 0, "line_c": 0.5},
     ]
-    assert {name: [c.outlet_pressure for c in target.constraints] for name, target in simulation.targets.items()} == {
+    assert {target: [c.outlet_pressure for c in cs] for target, cs in simulation.constraints.items()} == {
         "line_a": [240],
         "line_b": [205],
         "line_c": [190],
@@ -209,8 +207,9 @@ def test_pump_simulation_individual_streams():
     simulation = YamlPumpSimulation.model_validate(
         {
             "NAME": "sim",
-            "TARGETS": {"line": {"CONSTRAINTS": [{"OUTLET_PRESSURE": 200}]}},
+            "TARGETS": ["line"],
             "STREAM_DISTRIBUTION": {"METHOD": "INDIVIDUAL_STREAMS", "INLET_STREAMS": {"line": stream}},
+            "CONSTRAINTS": {"line": [{"OUTLET_PRESSURE": 200}]},
         }
     )
 
@@ -223,12 +222,13 @@ def test_pump_simulation_rejects_inlet_stream_reference():
         YamlPumpSimulation.model_validate(
             {
                 "NAME": "sim",
-                "TARGETS": {"line": {"CONSTRAINTS": [{"OUTLET_PRESSURE": 200}]}},
+                "TARGETS": ["line"],
                 "STREAM_DISTRIBUTION": {
                     "METHOD": "COMMON_STREAM",
                     "INLET_STREAM": "header",
                     "SETTINGS": [{"RATE_FRACTIONS": {"line": 1}}],
                 },
+                "CONSTRAINTS": {"line": [{"OUTLET_PRESSURE": 200}]},
             }
         )
 
