@@ -11,6 +11,7 @@ from libecalc.presentation.yaml.yaml_types.process.yaml_stream_distribution impo
     YamlCommonStreamDistribution,
     YamlIndividualStreamDistribution,
     YamlStreamDistribution,
+    validate_keys_match_targets,
 )
 from libecalc.process.process_solver.anti_surge.anti_surge_strategy import AntiSurgeType
 from libecalc.process.process_solver.pressure_control.pressure_control_strategy import PressureControlType
@@ -65,25 +66,19 @@ class YamlProcessSimulation(YamlBase):
 
     @model_validator(mode="after")
     def validate_stream_distribution(self):
-        number_of_targets = len(self.targets)
-
         match self.stream_distribution:
             case YamlCommonStreamDistribution():
                 for setting_number, setting in enumerate(self.stream_distribution.settings, start=1):
-                    number_of_rate_fractions = len(setting.rate_fractions)
-                    if number_of_rate_fractions != number_of_targets:
-                        raise ValueError(
-                            f"Expected {number_of_targets} RATE_FRACTIONS in common stream setting "
-                            f"{setting_number}, got {number_of_rate_fractions}. "
-                            "Each setting must specify one rate fraction per process simulation target."
-                        )
-            case YamlIndividualStreamDistribution():
-                number_of_inlet_streams = len(self.stream_distribution.inlet_streams)
-                if number_of_inlet_streams != number_of_targets:
-                    raise ValueError(
-                        f"Expected {number_of_targets} INLET_STREAMS for the process simulation targets, "
-                        f"got {number_of_inlet_streams}. "
-                        "Specify one inlet stream per target."
+                    validate_keys_match_targets(
+                        keys=setting.rate_fractions,
+                        targets=self.targets,
+                        subject=f"RATE_FRACTIONS in common stream setting {setting_number}",
                     )
+            case YamlIndividualStreamDistribution():
+                validate_keys_match_targets(
+                    keys=self.stream_distribution.inlet_streams,
+                    targets=self.targets,
+                    subject="INLET_STREAMS",
+                )
 
         return self

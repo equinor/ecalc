@@ -88,7 +88,7 @@ def _pump_simulation():
     stream_distribution = (
         YamlPumpCommonStreamDistributionBuilder()
         .with_inlet_stream(inlet_stream)
-        .with_rate_fractions([[1.0]])
+        .with_rate_fractions([{PUMP_PIPELINE: 1.0}])
         .validate()
     )
     return (

@@ -165,8 +165,8 @@ PUMP_SIMULATIONS:
           VALUE: SIM;RATE_M3_PER_HOUR {*} 24
           UNIT: M3_PER_DAY
       SETTINGS:
-        - RATE_FRACTIONS: [1, 0]
-        - RATE_FRACTIONS: [0.5, 0.5]
+        - RATE_FRACTIONS: {line_1: 1, line_2: 0}
+        - RATE_FRACTIONS: {line_1: 0.5, line_2: 0.5}
     CONSTRAINTS:
       line_1:
         - OUTLET_PRESSURE: 60
@@ -271,7 +271,7 @@ PUMP_SIMULATIONS:
           VALUE: 600 {*} 24
           UNIT: M3_PER_DAY
       SETTINGS:
-        - RATE_FRACTIONS: [1]
+        - RATE_FRACTIONS: {line: 1}
     CONSTRAINTS:
       line:
         - OUTLET_PRESSURE: SIM;OUTLET_PRESSURE
@@ -352,7 +352,7 @@ PUMP_SIMULATIONS:
           VALUE: 600 {*} 24
           UNIT: M3_PER_DAY
       SETTINGS:
-        - RATE_FRACTIONS: [1]
+        - RATE_FRACTIONS: {line: 1}
     CONSTRAINTS:
       line:
         - PROCESS_UNIT: booster
@@ -433,13 +433,15 @@ PUMP_SIMULATIONS:
     STREAM_DISTRIBUTION:
       METHOD: INDIVIDUAL_STREAMS
       INLET_STREAMS:
-        - NAME: stream_1
+        line_1:
+          NAME: stream_1
           PRESSURE: SIM;PRESSURE_1
           DENSITY: SIM;DENSITY_1
           RATE:
             VALUE: 250 {*} 24
             UNIT: M3_PER_DAY
-        - NAME: stream_2
+        line_2:
+          NAME: stream_2
           PRESSURE: 20
           DENSITY: 1000
           RATE:

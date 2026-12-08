@@ -269,27 +269,27 @@ class YamlPumpCommonStreamDistributionBuilder(Builder[YamlPumpCommonStreamDistri
         self.settings = settings
         return self
 
-    def with_rate_fractions(self, rate_fractions: list[list[YamlExpressionType]]) -> Self:
+    def with_rate_fractions(self, rate_fractions: list[dict[InstanceReference, YamlExpressionType]]) -> Self:
         self.settings = [YamlPumpCommonStreamSetting(rate_fractions=fractions) for fractions in rate_fractions]
         return self
 
-    def with_test_data(self) -> Self:
+    def with_test_data(self, target: InstanceReference = "DefaultPumpPipeline") -> Self:
         self.inlet_stream = YamlLiquidInletStreamBuilder().with_test_data().validate()
-        self.settings = [YamlPumpCommonStreamSetting(rate_fractions=[1.0])]
+        self.settings = [YamlPumpCommonStreamSetting(rate_fractions={target: 1.0})]
         return self
 
 
 class YamlPumpIndividualStreamDistributionBuilder(Builder[YamlPumpIndividualStreamDistribution]):
     def __init__(self):
         self.method = "INDIVIDUAL_STREAMS"
-        self.inlet_streams: list[YamlLiquidInletStream] = []
+        self.inlet_streams: dict[InstanceReference, YamlLiquidInletStream] = {}
 
-    def with_inlet_streams(self, inlet_streams: list[YamlLiquidInletStream]) -> Self:
+    def with_inlet_streams(self, inlet_streams: dict[InstanceReference, YamlLiquidInletStream]) -> Self:
         self.inlet_streams = inlet_streams
         return self
 
-    def with_test_data(self) -> Self:
-        self.inlet_streams = [YamlLiquidInletStreamBuilder().with_test_data().validate()]
+    def with_test_data(self, target: InstanceReference = "DefaultPumpPipeline") -> Self:
+        self.inlet_streams = {target: YamlLiquidInletStreamBuilder().with_test_data().validate()}
         return self
 
 

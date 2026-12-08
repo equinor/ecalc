@@ -1,11 +1,12 @@
 import enum
 from typing import Annotated, Literal
 
-from pydantic import ConfigDict, Field
+from pydantic import ConfigDict, Field, model_validator
 
 from libecalc.presentation.yaml.yaml_types import YamlBase
 from libecalc.presentation.yaml.yaml_types.components.yaml_expression_type import YamlExpressionType
 from libecalc.presentation.yaml.yaml_types.process.yaml_process_references import InstanceReference
+from libecalc.presentation.yaml.yaml_types.process.yaml_stream_distribution import validate_keys_match_targets
 from libecalc.presentation.yaml.yaml_types.pump.yaml_liquid_stream import YamlLiquidInletStream
 from libecalc.presentation.yaml.yaml_types.yaml_pump import PumpReference
 
@@ -14,10 +15,10 @@ class YamlPumpCommonStreamSetting(YamlBase):
     model_config = ConfigDict(title="PUMP_COMMON_STREAM_SETTING")
 
     rate_fractions: Annotated[
-        list[YamlExpressionType],
+        dict[InstanceReference, YamlExpressionType],
         Field(
             title="RATE_FRACTIONS",
-            description="Fraction of the inlet stream rate to each target, in the order of TARGETS.",
+            description="Fraction of the inlet stream rate to each target. Key is the pump pipeline name in TARGETS.",
         ),
     ]
 
@@ -44,8 +45,11 @@ class YamlPumpIndividualStreamDistribution(YamlBase):
 
     method: Literal["INDIVIDUAL_STREAMS"]
     inlet_streams: Annotated[
-        list[YamlLiquidInletStream],
-        Field(title="INLET_STREAMS", description="One inlet stream per target, in the order of TARGETS."),
+        dict[InstanceReference, YamlLiquidInletStream],
+        Field(
+            title="INLET_STREAMS",
+            description="The inlet stream of each target. Key is the pump pipeline name in TARGETS.",
+        ),
     ]
 
 
@@ -105,3 +109,22 @@ class YamlPumpSimulation(YamlBase):
         dict[InstanceReference, list[YamlPumpConstraint]],
         Field(title="CONSTRAINTS", description="Constraints per target. Key is the pump pipeline name."),
     ]
+
+    @model_validator(mode="after")
+    def validate_stream_distribution(self):
+        match self.stream_distribution:
+            case YamlPumpCommonStreamDistribution():
+                for setting_number, setting in enumerate(self.stream_distribution.settings, start=1):
+                    validate_keys_match_targets(
+                        keys=setting.rate_fractions,
+                        targets=self.targets,
+                        subject=f"RATE_FRACTIONS in common stream setting {setting_number}",
+                    )
+            case YamlPumpIndividualStreamDistribution():
+                validate_keys_match_targets(
+                    keys=self.stream_distribution.inlet_streams,
+                    targets=self.targets,
+                    subject="INLET_STREAMS",
+                )
+
+        return self

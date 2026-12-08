@@ -477,10 +477,10 @@ class ProcessSimulationMapper:
                 settings = []
                 for setting in yaml_stream_distribution.settings:
                     rate_fractions: list[TimeSeriesExpression] = []
-                    for rate_fraction in setting.rate_fractions:
+                    for target in yaml_process_simulation.targets:
                         rate_fractions.append(
                             TimeSeriesExpression(
-                                expression=rate_fraction,
+                                expression=setting.rate_fractions[target],
                                 expression_evaluator=self._expression_evaluator,
                                 condition=None,
                             )
@@ -523,8 +523,8 @@ class ProcessSimulationMapper:
                 )
             case YamlIndividualStreamDistribution():
                 inlet_streams = []
-                for inlet_stream in yaml_stream_distribution.inlet_streams:
-                    yaml_stream = self._resolve_stream_reference(inlet_stream)
+                for target in yaml_process_simulation.targets:
+                    yaml_stream = self._resolve_stream_reference(yaml_stream_distribution.inlet_streams[target])
 
                     inlet_streams.append(self._map_stream(yaml_stream))
                 stream_distribution = IndividualStreamDistributionConfig(

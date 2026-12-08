@@ -109,14 +109,14 @@ def test_pipeline_can_only_be_targeted_by_one_simulation():
         YamlProcessSimulationBuilder()
         .with_name("simulation_1")
         .with_pipeline(pipeline)
-        .with_stream_distribution(YamlCommonStreamDistributionBuilder().with_test_data().validate())
+        .with_stream_distribution(YamlCommonStreamDistributionBuilder().with_test_data(pipeline.name).validate())
         .validate()
     )
     simulation_2 = (
         YamlProcessSimulationBuilder()
         .with_name("simulation_2")
         .with_pipeline(pipeline)
-        .with_stream_distribution(YamlCommonStreamDistributionBuilder().with_test_data().validate())
+        .with_stream_distribution(YamlCommonStreamDistributionBuilder().with_test_data(pipeline.name).validate())
         .validate()
     )
 
@@ -184,14 +184,14 @@ def test_distinct_pipelines_can_each_be_targeted_by_their_own_simulation(
         YamlProcessSimulationBuilder()
         .with_name("simulation_1")
         .with_pipeline(pipeline_1)
-        .with_stream_distribution(YamlCommonStreamDistributionBuilder().with_test_data().validate())
+        .with_stream_distribution(YamlCommonStreamDistributionBuilder().with_test_data(pipeline_1.name).validate())
         .validate()
     )
     simulation_2 = (
         YamlProcessSimulationBuilder()
         .with_name("simulation_2")
         .with_pipeline(pipeline_2)
-        .with_stream_distribution(YamlCommonStreamDistributionBuilder().with_test_data().validate())
+        .with_stream_distribution(YamlCommonStreamDistributionBuilder().with_test_data(pipeline_2.name).validate())
         .validate()
     )
 

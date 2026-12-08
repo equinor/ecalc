@@ -46,7 +46,9 @@ def _asset_data() -> dict:
                 YamlProcessSimulationBuilder()
                 .with_name("sim")
                 .with_pipeline(train_a)
-                .with_stream_distribution(YamlIndividualStreamDistributionBuilder().with_test_data().validate())
+                .with_stream_distribution(
+                    YamlIndividualStreamDistributionBuilder().with_test_data(train_a.name).validate()
+                )
                 .validate()
             ]
         )

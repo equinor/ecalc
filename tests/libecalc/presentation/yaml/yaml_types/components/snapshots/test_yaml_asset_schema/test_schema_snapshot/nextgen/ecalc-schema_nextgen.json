@@ -199,7 +199,7 @@
                     "title": "Overflow"
                 },
                 "RATE_FRACTIONS": {
-                    "items": {
+                    "additionalProperties": {
                         "anyOf": [
                             {
                                 "type": "string"
@@ -212,8 +212,12 @@
                             }
                         ]
                     },
-                    "title": "Rate Fractions",
-                    "type": "array"
+                    "description": "Fraction of the inlet stream rate to each target. Key is the pipeline name in TARGETS.",
+                    "propertyNames": {
+                        "$ref": "#/$defs/InstanceReference"
+                    },
+                    "title": "RATE_FRACTIONS",
+                    "type": "object"
                 }
             },
             "required": [
@@ -1834,7 +1838,7 @@
             "additionalProperties": false,
             "properties": {
                 "INLET_STREAMS": {
-                    "items": {
+                    "additionalProperties": {
                         "anyOf": [
                             {
                                 "$ref": "#/$defs/InstanceReference"
@@ -1844,8 +1848,12 @@
                             }
                         ]
                     },
-                    "title": "Inlet Streams",
-                    "type": "array"
+                    "description": "The inlet stream of each target. Key is the pipeline name in TARGETS.",
+                    "propertyNames": {
+                        "$ref": "#/$defs/InstanceReference"
+                    },
+                    "title": "INLET_STREAMS",
+                    "type": "object"
                 },
                 "METHOD": {
                     "const": "INDIVIDUAL_STREAMS",
@@ -2786,8 +2794,7 @@
             "additionalProperties": false,
             "properties": {
                 "RATE_FRACTIONS": {
-                    "description": "Fraction of the inlet stream rate to each target, in the order of TARGETS.",
-                    "items": {
+                    "additionalProperties": {
                         "anyOf": [
                             {
                                 "type": "string"
@@ -2800,8 +2807,12 @@
                             }
                         ]
                     },
+                    "description": "Fraction of the inlet stream rate to each target. Key is the pump pipeline name in TARGETS.",
+                    "propertyNames": {
+                        "$ref": "#/$defs/InstanceReference"
+                    },
                     "title": "RATE_FRACTIONS",
-                    "type": "array"
+                    "type": "object"
                 }
             },
             "required": [
@@ -2858,12 +2869,15 @@
             "additionalProperties": false,
             "properties": {
                 "INLET_STREAMS": {
-                    "description": "One inlet stream per target, in the order of TARGETS.",
-                    "items": {
+                    "additionalProperties": {
                         "$ref": "#/$defs/YamlLiquidInletStream"
                     },
+                    "description": "The inlet stream of each target. Key is the pump pipeline name in TARGETS.",
+                    "propertyNames": {
+                        "$ref": "#/$defs/InstanceReference"
+                    },
                     "title": "INLET_STREAMS",
-                    "type": "array"
+                    "type": "object"
                 },
                 "METHOD": {
                     "const": "INDIVIDUAL_STREAMS",

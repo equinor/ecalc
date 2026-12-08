@@ -78,7 +78,10 @@ class TestTargetReferencesNonexistentPipeline:
             .with_target("nonexistent_pipeline")
             .with_pipeline(pipeline)
             .with_stream_distribution(
-                YamlCommonStreamDistributionBuilder().with_test_data().with_rate_fractions([0.5, 0.5]).validate()
+                YamlCommonStreamDistributionBuilder()
+                .with_test_data()
+                .with_rate_fractions({"nonexistent_pipeline": 0.5, "train_1": 0.5})
+                .validate()
             )
         ).validate()
 
@@ -127,7 +130,7 @@ class TestConstraintReferencesInvalid:
             .with_name("my_sim")
             .with_pipeline(pipeline)
             .with_constraint("nonexistent_pipeline", [constraint])
-            .with_stream_distribution(YamlCommonStreamDistributionBuilder().with_test_data().validate())
+            .with_stream_distribution(YamlCommonStreamDistributionBuilder().with_test_data(pipeline.name).validate())
         ).validate()
 
         asset = (
@@ -166,7 +169,10 @@ Validation error
             .with_pipeline(pipeline_1)
             .with_target("train_2")  # add target but no constraint for train_2
             .with_stream_distribution(
-                YamlCommonStreamDistributionBuilder().with_test_data().with_rate_fractions([0.5, 0.5]).validate()
+                YamlCommonStreamDistributionBuilder()
+                .with_test_data()
+                .with_rate_fractions({"train_1": 0.5, "train_2": 0.5})
+                .validate()
             )
         ).validate()
 
@@ -205,7 +211,9 @@ class TestInletStreamReferenceNotFound:
         pipeline = _build_pipeline("train_1")
 
         stream_distribution = (
-            YamlCommonStreamDistributionBuilder().with_inlet_stream("nonexistent_stream").with_rate_fractions([1.0])
+            YamlCommonStreamDistributionBuilder()
+            .with_inlet_stream("nonexistent_stream")
+            .with_rate_fractions({"train_1": 1.0})
         ).validate()
 
         simulation = (
@@ -268,7 +276,7 @@ class TestPipelineEventRefNotFound:
             YamlProcessSimulationBuilder()
             .with_name("my_sim")
             .with_pipeline(pipeline)
-            .with_stream_distribution(YamlCommonStreamDistributionBuilder().with_test_data().validate())
+            .with_stream_distribution(YamlCommonStreamDistributionBuilder().with_test_data(pipeline.name).validate())
         ).validate()
 
         asset = (
@@ -307,7 +315,9 @@ class TestOverflowReferenceNotFound:
 
         overflow = YamlOverflow(from_reference="train_1", to_reference="nonexistent_pipeline")
         stream_distribution = (
-            YamlCommonStreamDistributionBuilder().with_test_data().with_rate_fractions([1.0], overflow=[overflow])
+            YamlCommonStreamDistributionBuilder()
+            .with_test_data()
+            .with_rate_fractions({"train_1": 1.0}, overflow=[overflow])
         ).validate()
 
         simulation = (
@@ -349,7 +359,9 @@ Validation error
 
         overflow = YamlOverflow(from_reference="nonexistent_pipeline", to_reference="train_1")
         stream_distribution = (
-            YamlCommonStreamDistributionBuilder().with_test_data().with_rate_fractions([1.0], overflow=[overflow])
+            YamlCommonStreamDistributionBuilder()
+            .with_test_data()
+            .with_rate_fractions({"train_1": 1.0}, overflow=[overflow])
         ).validate()
 
         simulation = (

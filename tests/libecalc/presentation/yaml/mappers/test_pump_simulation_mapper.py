@@ -109,7 +109,7 @@ def _model_data() -> dict:
         .with_stream_distribution(
             YamlPumpCommonStreamDistributionBuilder()
             .with_inlet_stream(_stream())
-            .with_rate_fractions([[1, 0], [0.5, 0.5]])
+            .with_rate_fractions([{LINE_A: 1, LINE_B: 0}, {LINE_A: 0.5, LINE_B: 0.5}])
             .validate()
         )
         .validate()
@@ -250,7 +250,7 @@ def test_maps_individual_streams(model_factory):
     model_data = _model_data()
     model_data["PUMP_SIMULATIONS"][0]["STREAM_DISTRIBUTION"] = {
         "METHOD": "INDIVIDUAL_STREAMS",
-        "INLET_STREAMS": [_dump(_stream(rate=100)), _dump(_stream(rate=200))],
+        "INLET_STREAMS": {LINE_B: _dump(_stream(rate=200)), LINE_A: _dump(_stream(rate=100))},
     }
 
     _, [simulation] = model_factory(model_data).get_pump_simulations()
@@ -298,7 +298,7 @@ def test_rejects_constraint_for_other_than_target(model_factory):
     model_data = _model_data()
     simulation = model_data["PUMP_SIMULATIONS"][0]
     simulation["TARGETS"] = [LINE_A]
-    simulation["STREAM_DISTRIBUTION"]["SETTINGS"] = [{"RATE_FRACTIONS": [1]}]
+    simulation["STREAM_DISTRIBUTION"]["SETTINGS"] = [{"RATE_FRACTIONS": {LINE_A: 1}}]
 
     assert f"CONSTRAINTS for '{LINE_B}', which is not one of its TARGETS" in _invalid(model_data, model_factory)
 
@@ -424,11 +424,11 @@ def test_rejects_constraint_for_unknown_process_unit(model_factory):
     assert f"PROCESS_UNIT '{PUMP_B}', which is not a pump in the pipeline" in _invalid(model_data, model_factory)
 
 
-def test_reports_domain_validation_errors(model_factory):
+def test_requires_a_rate_fraction_for_every_target(model_factory):
     model_data = _model_data()
-    model_data["PUMP_SIMULATIONS"][0]["STREAM_DISTRIBUTION"]["SETTINGS"] = [{"RATE_FRACTIONS": [1]}]
+    model_data["PUMP_SIMULATIONS"][0]["STREAM_DISTRIBUTION"]["SETTINGS"] = [{"RATE_FRACTIONS": {LINE_A: 1}}]
 
-    assert "Specify one stream per pump pipeline" in _invalid(model_data, model_factory)
+    assert f"missing {LINE_B}" in _invalid(model_data, model_factory)
 
 
 def test_rejects_unknown_pump_model(model_factory):
@@ -490,7 +490,7 @@ def test_rebundle_rejects_a_change_target_that_is_not_a_pump_in_the_pipeline(mod
 
 def test_validate_nextgen_includes_pump_simulations(model_factory):
     model_data = _model_data()
-    model_data["PUMP_SIMULATIONS"][0]["STREAM_DISTRIBUTION"]["SETTINGS"] = [{"RATE_FRACTIONS": [1]}]
+    model_data["PUMP_SIMULATIONS"][0]["STREAM_DISTRIBUTION"]["SETTINGS"] = [{"RATE_FRACTIONS": {LINE_A: 1}}]
 
-    with pytest.raises(ModelValidationException, match="Specify one stream per pump pipeline"):
+    with pytest.raises(ModelValidationException, match=f"missing {LINE_B}"):
         model_factory(model_data).validate_nextgen()

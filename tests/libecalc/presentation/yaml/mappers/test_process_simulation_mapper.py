@@ -76,7 +76,7 @@ def _build_simulation_with_pipeline(
             pressure_control=pressure_control,
             outlet_pressure=outlet_pressure,
         )
-        .with_stream_distribution(YamlCommonStreamDistributionBuilder().with_test_data().validate())
+        .with_stream_distribution(YamlCommonStreamDistributionBuilder().with_test_data(pipeline.name).validate())
     )
     return builder.validate(), builder.get_pipeline_references()
 
@@ -94,7 +94,10 @@ def test_mapper_returns_one_pipeline_per_target(process_simulation_mapper_factor
         .with_pipeline(_simple_pipeline("train_a"))
         .with_pipeline(_simple_pipeline("train_b"))
         .with_stream_distribution(
-            YamlCommonStreamDistributionBuilder().with_test_data().with_rate_fractions([0.5, 0.5]).validate()
+            YamlCommonStreamDistributionBuilder()
+            .with_test_data()
+            .with_rate_fractions({"train_a": 0.5, "train_b": 0.5})
+            .validate()
         )
     )
     yaml_simulation = builder.validate()

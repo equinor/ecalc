@@ -321,7 +321,8 @@ class PumpSimulationMapper:
                     settings=[
                         PumpCommonStreamSettings(
                             rate_fractions=[
-                                self._map_expression(rate_fraction) for rate_fraction in setting.rate_fractions
+                                self._map_expression(setting.rate_fractions[target])
+                                for target in yaml_pump_simulation.targets
                             ],
                             overflow=[],
                         )
@@ -331,7 +332,8 @@ class PumpSimulationMapper:
             case YamlPumpIndividualStreamDistribution():
                 return PumpIndividualStreamDistributionConfig(
                     inlet_streams=[
-                        self._map_liquid_stream(inlet_stream) for inlet_stream in yaml_stream_distribution.inlet_streams
+                        self._map_liquid_stream(yaml_stream_distribution.inlet_streams[target])
+                        for target in yaml_pump_simulation.targets
                     ]
                 )
             case _:

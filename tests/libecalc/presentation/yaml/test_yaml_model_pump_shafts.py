@@ -64,7 +64,14 @@ def _model(yaml_model_factory, rate_fractions: list[YamlExpressionType], motor_b
     simulation = simulation_builder.with_stream_distribution(
         YamlPumpCommonStreamDistributionBuilder()
         .with_inlet_stream(YamlLiquidInletStreamBuilder().with_test_data().validate())
-        .with_rate_fractions([rate_fractions])
+        .with_rate_fractions(
+            [
+                {
+                    pump_pipeline.name: rate_fraction
+                    for pump_pipeline, rate_fraction in zip(pump_pipelines, rate_fractions, strict=True)
+                }
+            ]
+        )
         .validate()
     ).validate()
     energy_network = (

@@ -56,7 +56,7 @@ def _asset(
         YamlProcessSimulationBuilder()
         .with_name(f"{pipeline.name} simulation")
         .with_pipeline(pipeline)
-        .with_stream_distribution(YamlCommonStreamDistributionBuilder().with_test_data().validate())
+        .with_stream_distribution(YamlCommonStreamDistributionBuilder().with_test_data(pipeline.name).validate())
         .validate()
         for pipeline in targeted or []
     ]
