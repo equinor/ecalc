@@ -438,6 +438,56 @@ def test_rejects_unknown_pump_model(model_factory):
     assert "unknown_model" in _invalid(model_data, model_factory)
 
 
+def test_rebundle_changes_the_pump_model_and_keeps_the_process_unit_and_equipment_ids(model_factory):
+    """A REBUNDLE swaps the pump's model for the one in CHANGE_TO. It is the same physical pump, so the new model
+    gets the process unit id and equipment id of the pump it replaces."""
+    model_data = _model_data()
+    rebundled_model = (
+        YamlPumpModelBuilder()
+        .with_chart(YamlPumpChartBuilder().with_variable_speed_test_data().validate())
+        .with_minimum_flow_rate(500)
+        .validate()
+    )
+    model_data["PUMP_PIPELINES"][0]["CHANGES"] = [
+        {
+            "TYPE": "CHANGE",
+            "CHANGE_TARGET": PUMP_A,
+            "CHANGE_TO": _dump(rebundled_model),
+            "CHANGE_TYPE": "REBUNDLE",
+            "REF": "event",
+        }
+    ]
+
+    (line_a, _), _ = model_factory(model_data).get_pump_simulations()
+
+    [pump_unit] = [unit for unit in line_a.get_process_units() if isinstance(unit, TimeSeriesPumpProcessUnit)]
+    [event] = line_a.get_events()
+    assert isinstance(event.change_to, TimeSeriesPumpProcessUnit)
+    assert event.change_to.get_id() == pump_unit.get_id()
+    assert event.change_to.pump_equipment_id == pump_unit.pump_equipment_id
+    assert event.change_to.minimum_flow_rate_m3_per_hour == 500
+    # The rebundled chart has two speed curves, unlike the pipeline's single-speed default, proving the model changed.
+    assert len(event.change_to.pump_chart.get_original_curves()) == 2
+    assert len(pump_unit.pump_chart.get_original_curves()) == 1
+
+
+def test_rebundle_rejects_a_change_target_that_is_not_a_pump_in_the_pipeline(model_factory):
+    model_data = _model_data()
+    model_data["PUMP_PIPELINES"][0]["CHANGES"] = [
+        {
+            "TYPE": "CHANGE",
+            "CHANGE_TARGET": PUMP_B,
+            "CHANGE_TO": _dump(_pump_model()),
+            "CHANGE_TYPE": "REBUNDLE",
+            "REF": "event",
+        }
+    ]
+
+    assert f"REBUNDLE change targets '{PUMP_B}', which is not a pump in pipeline '{LINE_A}'" in _invalid(
+        model_data, model_factory
+    )
+
+
 def test_validate_nextgen_includes_pump_simulations(model_factory):
     model_data = _model_data()
     model_data["PUMP_SIMULATIONS"][0]["STREAM_DISTRIBUTION"]["SETTINGS"] = [{"RATE_FRACTIONS": {LINE_A: 1}}]

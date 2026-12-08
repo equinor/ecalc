@@ -168,6 +168,7 @@ class YamlPumpPipelineBuilder(Builder[YamlPumpPipeline]):
     def __init__(self):
         self.name = None
         self.process_units: list[YamlPumpPipelineUnit] = []
+        self.changes = []
 
     def with_name(self, name: str) -> Self:
         self.name = name
@@ -188,6 +189,10 @@ class YamlPumpPipelineBuilder(Builder[YamlPumpPipeline]):
         if model is None:
             model = YamlPumpModelBuilder().with_test_data().validate()
         return self.with_item(YamlPumpProcessUnitBuilder().with_pump(pump).with_model(model).validate())
+
+    def with_changes(self, changes: list) -> Self:
+        self.changes = changes
+        return self
 
     def with_test_data(self) -> Self:
         self.name = "DefaultPumpPipeline"

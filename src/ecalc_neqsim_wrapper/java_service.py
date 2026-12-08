@@ -37,7 +37,6 @@ class Py4JConfig:
 
     maximum_memory: str = "2G"
     shutdown_on_exit: bool = True
-    download_jar: bool = False
     cache_dir: Path = Path.home() / ".cache" / "neqsim"
 
     def __post_init__(self):
@@ -249,11 +248,8 @@ class NeqsimPy4JService(NeqsimService):
         config = NeqsimService._py4j_config or Py4JConfig.default()
         instance._config = config
 
-        if config.download_jar:
-            neqsim_dependency_manager = NeqSimDependencyManager(config=neqsim_config, cache_dir=config.cache_dir)
-            jars = [neqsim_dependency_manager.resolve_dependency()]
-        else:
-            jars = [resources_dir / "NeqSim.jar"]
+        neqsim_dependency_manager = NeqSimDependencyManager(config=neqsim_config, cache_dir=config.cache_dir)
+        jars = [neqsim_dependency_manager.resolve_dependency()]
 
         # Note: the explicit -Xmx flag passed here will override any heap setting in JAVA_TOOL_OPTIONS.
         gateway = _start_server(jars, maximum_memory=config.maximum_memory)

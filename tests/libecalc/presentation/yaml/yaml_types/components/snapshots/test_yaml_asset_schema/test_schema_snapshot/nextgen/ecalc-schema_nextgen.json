@@ -34,6 +34,20 @@
             "title": "PipelineEventChangeType",
             "type": "string"
         },
+        "PumpPipelineEventAction": {
+            "enum": [
+                "CHANGE"
+            ],
+            "title": "PumpPipelineEventAction",
+            "type": "string"
+        },
+        "PumpPipelineEventChangeType": {
+            "enum": [
+                "REBUNDLE"
+            ],
+            "title": "PumpPipelineEventChangeType",
+            "type": "string"
+        },
         "PumpReference": {
             "type": "string"
         },
@@ -2916,6 +2930,15 @@
         "YamlPumpPipeline": {
             "additionalProperties": false,
             "properties": {
+                "CHANGES": {
+                    "default": [],
+                    "description": "Changes to the pipeline over time, such as rebundling a pump. Each change takes effect from the date of its referenced TIMELINE.EVENTS entry.",
+                    "items": {
+                        "$ref": "#/$defs/YamlPumpPipelineChange"
+                    },
+                    "title": "CHANGES",
+                    "type": "array"
+                },
                 "NAME": {
                     "description": "Name of the pump pipeline.",
                     "title": "NAME",
@@ -2949,6 +2972,52 @@
                 "PROCESS_UNITS"
             ],
             "title": "PUMP_PIPELINE",
+            "type": "object"
+        },
+        "YamlPumpPipelineChange": {
+            "additionalProperties": false,
+            "properties": {
+                "CHANGE_TARGET": {
+                    "$ref": "#/$defs/PumpReference",
+                    "description": "Name of the PUMP of a pump process unit in this pipeline, from PUMPS.",
+                    "title": "CHANGE_TARGET"
+                },
+                "CHANGE_TO": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/DefinitionReference"
+                        },
+                        {
+                            "$ref": "#/$defs/YamlPumpModel"
+                        }
+                    ],
+                    "description": "The pump model to use from the event on.",
+                    "title": "CHANGE_TO"
+                },
+                "CHANGE_TYPE": {
+                    "$ref": "#/$defs/PumpPipelineEventChangeType",
+                    "description": "Nature of the change, e.g. REBUNDLE (chart change, same physical pump).",
+                    "title": "CHANGE_TYPE"
+                },
+                "REF": {
+                    "$ref": "#/$defs/TimelineEventReference",
+                    "description": "Reference to an event in TIMELINE.EVENTS. The change takes effect from the event date.",
+                    "title": "REF"
+                },
+                "TYPE": {
+                    "$ref": "#/$defs/PumpPipelineEventAction",
+                    "description": "Action to perform. Only CHANGE is supported.",
+                    "title": "TYPE"
+                }
+            },
+            "required": [
+                "TYPE",
+                "CHANGE_TARGET",
+                "CHANGE_TO",
+                "CHANGE_TYPE",
+                "REF"
+            ],
+            "title": "PUMP_PIPELINE_CHANGE",
             "type": "object"
         },
         "YamlPumpPressureControl": {
