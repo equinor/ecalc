@@ -113,7 +113,10 @@ COMPRESSORS_PER_EXPORT_TRAIN = 2
 FLUID_NAME = "medium_fluid2"
 COMPRESSOR_MODEL_A = "compressor_model_A"
 COMPRESSOR_MODEL_B = "compressor_model_B"
-COMPRESSOR_CHART_FILE = "compressor_chart.csv"
+COMPRESSOR_MODEL_A2 = "compressor_model_A2"
+COMPRESSOR_MODEL_B2 = "compressor_model_B2"
+COMPRESSOR_CHART_STAGE1_FILE = "compressor_chart_stage1.csv"
+COMPRESSOR_CHART_STAGE2_FILE = "compressor_chart_stage2.csv"
 NEW_WELLS_TIE_IN_EVENT = "new_wells_tie_in"
 GENSET_A_UPGRADE_EVENT = "genset_a_upgrade"
 EXPORT_TURBINE_UPGRADE_EVENT = "export_turbine_upgrade"
@@ -139,6 +142,7 @@ EXPORT_TRAIN_ALIASES = [
 
 SAMPLED_COMPRESSOR_RATE = "sampled_compressor_rate"
 SIDESTREAM_RATE = 5000
+SIDESTREAM_PRESSURE = 60.0
 
 
 def _train_name(train_number: int) -> str:
@@ -167,6 +171,14 @@ def _train_numbers() -> range:
 
 def _compressor_numbers() -> range:
     return range(1, COMPRESSORS_PER_EXPORT_TRAIN + 1)
+
+
+def _compressor_model_name(compressor_number: int) -> str:
+    return COMPRESSOR_MODEL_A if compressor_number == 1 else COMPRESSOR_MODEL_A2
+
+
+def _compressor_model_rebundle_name(compressor_number: int) -> str:
+    return COMPRESSOR_MODEL_B if compressor_number == 1 else COMPRESSOR_MODEL_B2
 
 
 def _time_series() -> list[YamlTimeSeriesCollection]:
@@ -256,10 +268,10 @@ def _compressors() -> list[YamlCompressor]:
     return export_compressors + sampled_compressors
 
 
-def _compressor_model():
+def _compressor_model(chart_file: str = COMPRESSOR_CHART_STAGE1_FILE):
     chart = (
         YamlCompressorChartBuilder()
-        .with_curves(YamlFileBuilder().with_file(COMPRESSOR_CHART_FILE).validate())
+        .with_curves(YamlFileBuilder().with_file(chart_file).validate())
         .with_units(
             YamlUnits(
                 rate=YamlRateUnits.AM3_PER_HOUR,
@@ -389,6 +401,8 @@ def _definitions():
         .with_fluid(FLUID_NAME, YamlPredefinedFluidDefinitionBuilder().with_test_data().validate())
         .with_compressor_model(COMPRESSOR_MODEL_A, _compressor_model())
         .with_compressor_model(COMPRESSOR_MODEL_B, _compressor_model())
+        .with_compressor_model(COMPRESSOR_MODEL_A2, _compressor_model(COMPRESSOR_CHART_STAGE2_FILE))
+        .with_compressor_model(COMPRESSOR_MODEL_B2, _compressor_model(COMPRESSOR_CHART_STAGE2_FILE))
         .with_pump_model(PUMP_MODEL, _pump_model())
         .with_pump_model(UPGRADED_PUMP_MODEL, _pump_model())
         .with_performance_curve(TURBINE_PERFORMANCE_CURVE, YamlTurbineDefinitionBuilder().with_test_data().validate())
@@ -416,7 +430,7 @@ def _export_train_changes(train_number: int) -> list[YamlPipelineChange]:
             type=PipelineEventAction.CHANGE,
             change_type=PipelineEventChangeType.REBUNDLE,
             change_target=_compressor_name(train_number, number),
-            change_to=COMPRESSOR_MODEL_B,
+            change_to=_compressor_model_rebundle_name(number),
             ref=NEW_WELLS_TIE_IN_EVENT,
         )
         for number in _compressor_numbers()
@@ -448,7 +462,7 @@ def _mixer():
             .validate()
         )
         .with_temperature(30.0)
-        .with_pressure(20.0)
+        .with_pressure(SIDESTREAM_PRESSURE)
         .with_rate(_sidestream_rate())
         .validate()
     )
@@ -462,7 +476,9 @@ def _export_train(train_number: int, changes: list[YamlPipelineChange] | None = 
             builder.with_item(YamlPressureDropperBuilder().with_pressure_drop(0).validate())
             .with_item(YamlTemperatureSetterBuilder().with_temperature(30).validate())
             .with_item(YamlLiquidRemoverBuilder().validate())
-            .with_compressor_item(compressor=_compressor_name(train_number, number), model=COMPRESSOR_MODEL_A)
+            .with_compressor_item(
+                compressor=_compressor_name(train_number, number), model=_compressor_model_name(number)
+            )
         )
         if train_number == 1 and number == 1:
             builder = builder.with_item(_splitter()).with_item(_mixer())
@@ -516,15 +532,26 @@ def _process_simulation():
 
     builder = YamlProcessSimulationBuilder().with_name("main_export_simulation")
     for train_number in _train_numbers():
-        builder = builder.with_target(_train_name(train_number)).with_constraint(
-            _train_name(train_number),
-            [
+        constraints = []
+        if train_number == 1:
+            constraints.append(
                 YamlProcessConstraint(
-                    outlet_pressure=200.0,
-                    pressure_control="DOWNSTREAM_CHOKE",
+                    process_unit=_compressor_name(1, 1),
+                    outlet_pressure=SIDESTREAM_PRESSURE,
+                    pressure_control="INDIVIDUAL_ASV_RATE",
                     anti_surge=AntiSurgeType.INDIVIDUAL_ASV,
                 )
-            ],
+            )
+        constraints.append(
+            YamlProcessConstraint(
+                outlet_pressure=200.0,
+                pressure_control="DOWNSTREAM_CHOKE",
+                anti_surge=AntiSurgeType.INDIVIDUAL_ASV,
+            )
+        )
+        builder = builder.with_target(_train_name(train_number)).with_constraint(
+            _train_name(train_number),
+            constraints,
         )
     return builder.with_stream_distribution(stream_distribution).validate()
 
