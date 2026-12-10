@@ -30,6 +30,17 @@ def test_fuel_matches_legacy_generator(powers, fuels):
     assert fuel_model.max_power == pytest.approx(legacy.max_capacity)
 
 
+@pytest.mark.parametrize(
+    ("powers", "fuels", "expected_min_power"),
+    [(POWERS, FUELS, 0.0), ([2.0, 4.0, 8.0], [10000.0, 20000.0, 38000.0], 2.0)],
+    ids=["from_zero", "below_first_power"],
+)
+def test_min_power_is_curve_first_point(powers, fuels, expected_min_power):
+    fuel_model = SampledGeneratorSetFuelModel(powers, fuels)
+
+    assert fuel_model.min_power == pytest.approx(expected_min_power)
+
+
 def test_negative_power_is_rejected():
     with pytest.raises(AssertionError, match="negative"):
         SampledGeneratorSetFuelModel(POWERS, FUELS).fuel_for_power(-1)
@@ -79,6 +90,14 @@ def test_engine_driven_max_power_is_scaled_by_generator_efficiency():
     model = EngineDrivenGeneratorSetFuelModel(engine_fuel_model, generator_efficiency)
 
     assert model.max_power == pytest.approx(engine_fuel_model.max_power * generator_efficiency)
+
+
+def test_engine_driven_min_power_is_scaled_by_generator_efficiency():
+    engine_fuel_model = TurbineFuelModel(ENGINE_LOADS, ENGINE_EFFICIENCIES, LOWER_HEATING_VALUE)
+    generator_efficiency = 0.95
+    model = EngineDrivenGeneratorSetFuelModel(engine_fuel_model, generator_efficiency)
+
+    assert model.min_power == pytest.approx(engine_fuel_model.min_power * generator_efficiency)
 
 
 @pytest.mark.parametrize("generator_efficiency", [0.95, 0.5, 1.0])

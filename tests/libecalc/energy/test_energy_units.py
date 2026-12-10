@@ -23,7 +23,7 @@ from libecalc.energy.energy_units import (
     Generator,
     Junction,
 )
-from libecalc.energy.errors import InvalidCapacityTypeError, InvalidEfficiencyError
+from libecalc.energy.errors import InvalidCapacityTypeError, InvalidEfficiencyError, InvalidMinimumLoadTypeError
 
 INPUT = EnergyConnectionId(UUID(int=100))
 SECOND_INPUT = EnergyConnectionId(UUID(int=101))
@@ -215,3 +215,44 @@ class TestCapacityType:
             capacity=MechanicalPower(1),
         )
         assert turbine.get_capacity() == MechanicalPower(1)
+
+
+class TestMinimumLoadType:
+    @pytest.mark.parametrize(
+        ("create", "minimum_load"),
+        [
+            (
+                lambda minimum_load: Generator(
+                    "gen",
+                    ElectricalPower(0),
+                    input_connection_id=INPUT,
+                    input_energy_type=FuelGasRate,
+                    minimum_load=minimum_load,
+                ),
+                MechanicalPower(1),
+            ),
+            (
+                lambda minimum_load: GasTurbine(
+                    "turbine",
+                    MechanicalPower(0),
+                    input_connection_id=INPUT,
+                    power_to_fuel=lambda mw: mw,
+                    minimum_load=minimum_load,
+                ),
+                ElectricalPower(1),
+            ),
+        ],
+    )
+    def test_minimum_load_of_other_energy_type_is_rejected(self, create, minimum_load):
+        with pytest.raises(InvalidMinimumLoadTypeError):
+            create(minimum_load)
+
+    def test_minimum_load_of_matching_energy_type_is_accepted(self):
+        turbine = GasTurbine(
+            "turbine",
+            MechanicalPower(0),
+            input_connection_id=INPUT,
+            power_to_fuel=lambda mw: mw,
+            minimum_load=MechanicalPower(1),
+        )
+        assert turbine.get_minimum_load() == MechanicalPower(1)

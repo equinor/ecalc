@@ -31,6 +31,17 @@ def test_fuel_matches_legacy_turbine_from_first_load(loads, efficiencies):
     assert fuel_model.max_power == pytest.approx(legacy.max_power)
 
 
+@pytest.mark.parametrize(
+    ("loads", "efficiencies"),
+    [(LOADS, EFFICIENCIES), ([2, 10], [0.2, 0.3])],
+    ids=["datasheet_curve", "below_first_load"],
+)
+def test_min_power_is_curve_first_point(loads, efficiencies):
+    fuel_model = TurbineFuelModel(loads, efficiencies, 38)
+
+    assert fuel_model.min_power == pytest.approx(loads[0])
+
+
 def test_below_first_load_burns_the_fuel_of_the_first_load():
     fuel_model = TurbineFuelModel([2, 10], [0.2, 0.3], 38)
 
