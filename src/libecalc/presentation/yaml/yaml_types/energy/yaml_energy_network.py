@@ -345,11 +345,27 @@ class YamlJunctionInput(YamlBase):
             ),
         ),
     ] = None
+    minimum_load: Annotated[
+        YamlExpressionType | None,
+        Field(
+            title="MINIMUM_LOAD",
+            description=(
+                "Minimum stable dispatch for this input, measured at the junction after any upstream loss. It "
+                "guides how demand is split away from this input; it is not itself a minimum load failure, which "
+                "is reported by the supplying unit. Omit if this input has no stability floor."
+            ),
+        ),
+    ] = None
 
     @field_validator("capacity", mode="after")
     @classmethod
     def _capacity_non_negative(cls, v: YamlExpressionType | None) -> YamlExpressionType | None:
         return _check_non_negative(v, "CAPACITY")
+
+    @field_validator("minimum_load", mode="after")
+    @classmethod
+    def _minimum_load_non_negative(cls, v: YamlExpressionType | None) -> YamlExpressionType | None:
+        return _check_non_negative(v, "MINIMUM_LOAD")
 
 
 class YamlJunctionBase(YamlBase):
@@ -366,8 +382,8 @@ class YamlJunctionBase(YamlBase):
             title="INPUT",
             description=(
                 "At least two sources or units feeding into this junction, in dispatch priority order. An entry is "
-                "either a name, or a NAME with an optional CAPACITY dispatch limit. A single supplier connects "
-                "directly to its consumers instead."
+                "either a name, or a NAME with an optional CAPACITY and/or MINIMUM_LOAD dispatch limit. A single "
+                "supplier connects directly to its consumers instead."
             ),
             min_length=2,
         ),

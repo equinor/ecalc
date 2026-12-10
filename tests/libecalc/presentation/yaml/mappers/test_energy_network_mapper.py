@@ -331,6 +331,66 @@ class TestMappedNetworkSimulation:
         assert set(second.get_capacity_failures()) == {ids_by_name["wind"]}
 
 
+SHORE_WITH_MINIMUM_LOAD = {
+    "SOURCES": [
+        {"NAME": "shore", "TYPE": "ELECTRICAL_SOURCE", "CAPACITY": 20},
+        {"NAME": "wind", "TYPE": "ELECTRICAL_SOURCE"},
+    ],
+    "UNITS": [
+        {"NAME": "load", "TYPE": "ELECTRICAL_CONSUMER", "INPUT": "bus", "LOAD": "SIM1;LOAD"},
+        {
+            "NAME": "bus",
+            "TYPE": "ELECTRICAL_BUS",
+            "INPUT": [{"NAME": "cable", "MINIMUM_LOAD": 5}, "wind"],
+            "DISPATCH_STRATEGY": "PRIORITY",
+        },
+        {"NAME": "cable", "TYPE": "ELECTRICAL_CABLE", "INPUT": "shore", "EFFICIENCY": 1},
+    ],
+}
+
+
+class TestMappedNetworkMinimumLoad:
+    def test_dispatches_below_declared_minimum_load_by_excluding_the_input(
+        self, expression_evaluator_factory, energy_network_mapper_factory
+    ):
+        """A demand below the priority input's declared MINIMUM_LOAD moves entirely onto the next input."""
+        first_period = Period(start=datetime(2020, 1, 1), end=datetime(2021, 1, 1))
+        second_period = Period(start=datetime(2021, 1, 1), end=datetime(2022, 1, 1))
+        expression_evaluator = expression_evaluator_factory.from_periods(
+            periods=[first_period, second_period],
+            variables={"SIM1;LOAD": [15, 3]},
+        )
+        topology, energy_unit_factories, consumers = energy_network_mapper_factory().map_energy_network(
+            YamlEnergyNetwork.model_validate(SHORE_WITH_MINIMUM_LOAD), expression_evaluator
+        )
+        simulation = EnergyNetworkSimulation(topology=topology, energy_unit_factories=energy_unit_factories)
+        ids_by_name = {node.get_name(): node.get_id() for node in [*energy_unit_factories, *consumers]}
+
+        def run(period: Period):
+            connection_demands = {}
+            for consumer in consumers:
+                (connection,) = topology.get_incoming_connections(consumer.get_id())
+                demand = consumer.get_demand(period)
+                assert demand is not None
+                connection_demands[connection.id] = demand
+            return simulation.run(connection_demands, period=period)
+
+        def energy(network, source: str, target: str) -> float:
+            return network.get_energy()[topology.get_connection(ids_by_name[source], ids_by_name[target]).id].value
+
+        first = run(first_period)
+        second = run(second_period)
+
+        # 15 MW is above cable's 5 MW minimum, so the priority input serves the demand as usual.
+        assert energy(first, "cable", "bus") == pytest.approx(15)
+        assert energy(first, "wind", "bus") == pytest.approx(0)
+
+        # 3 MW is below cable's 5 MW minimum with no committed candidate to back off; cable is excluded and
+        # wind, the last candidate, absorbs the entire demand instead.
+        assert energy(second, "cable", "bus") == pytest.approx(0)
+        assert energy(second, "wind", "bus") == pytest.approx(3)
+
+
 GENERATOR_SET_MODEL_AFTER_UPGRADE = {"TYPE": "POWER_TO_FUEL", "CURVE": {"POWER": [5, 10], "FUEL": [10000, 20000]}}
 
 FIRST_YEAR = Period(start=datetime(2020, 1, 1), end=datetime(2021, 1, 1))
