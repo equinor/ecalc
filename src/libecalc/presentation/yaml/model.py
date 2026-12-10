@@ -48,7 +48,7 @@ from libecalc.ecalc_model.process_simulation import ProcessSimulation
 from libecalc.ecalc_model.timeline_event import TimelineEvent, TimelineEventService
 from libecalc.ecalc_model.timeline_phase import TimelinePhase
 from libecalc.energy.energy_network_topology import EnergyNetworkTopology
-from libecalc.energy.errors import EnergyDomainError
+from libecalc.energy.errors import EnergyDomainError, InvalidEfficiencyError
 from libecalc.expression.extract_expressions import extract_expression_references
 from libecalc.presentation.yaml.definition_expander import DefinitionReferenceError, expand_definitions
 from libecalc.presentation.yaml.domain.category_service import CategoryService
@@ -459,7 +459,9 @@ class YamlModel:
                 ]
             ) from e
         except (EcalcValidationException, EnergyDomainError) as e:
-            yaml_keys = ("ENERGY_NETWORK",)
+            yaml_keys: tuple[str | int, ...] = ("ENERGY_NETWORK",)
+            if isinstance(e, InvalidEfficiencyError):
+                yaml_keys = self._efficiency_keys(yaml_energy_network, e.unit_name)
             raise ModelValidationException(
                 errors=[
                     ModelValidationError(
@@ -469,6 +471,13 @@ class YamlModel:
                     )
                 ]
             ) from e
+
+    @staticmethod
+    def _efficiency_keys(yaml_energy_network: YamlEnergyNetwork, unit_name: str) -> tuple[str | int, ...]:
+        for index, unit in enumerate(yaml_energy_network.units):
+            if isinstance(unit, YamlNamedComponent) and unit.name == unit_name:
+                return "ENERGY_NETWORK", "UNITS", index, "EFFICIENCY"
+        return ("ENERGY_NETWORK",)
 
     def _check_connected(self, yaml_energy_network: YamlEnergyNetwork) -> None:
         used_input_names = {name for unit in yaml_energy_network.units for name in get_input_names(unit)}

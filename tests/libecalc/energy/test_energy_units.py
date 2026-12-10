@@ -23,7 +23,7 @@ from libecalc.energy.energy_units import (
     Generator,
     Junction,
 )
-from libecalc.energy.errors import InvalidCapacityTypeError
+from libecalc.energy.errors import InvalidCapacityTypeError, InvalidEfficiencyError
 
 INPUT = EnergyConnectionId(UUID(int=100))
 SECOND_INPUT = EnergyConnectionId(UUID(int=101))
@@ -96,6 +96,22 @@ class TestConverters:
         assert result.keys() == {INPUT}
         assert result[INPUT].value == pytest.approx(7.0 / 0.93)
         assert isinstance(result[INPUT], ElectricalPower)
+
+    @pytest.mark.parametrize("efficiency", [0.0, 1.1])
+    def test_electrical_motor_rejects_efficiency_outside_zero_to_one(self, efficiency: float):
+        with pytest.raises(InvalidEfficiencyError, match="'m1'"):
+            ElectricalMotor("m1", output_energy=MechanicalPower(0.0), input_connection_id=INPUT, efficiency=efficiency)
+
+    def test_electrical_motor_and_cable_accept_the_range_boundaries(self):
+        ElectricalMotor("m1", output_energy=MechanicalPower(1.0), input_connection_id=INPUT, efficiency=1.0)
+        ElectricalCable("c1", output_energy=ElectricalPower(1.0), input_connection_id=INPUT, loss_fraction=0.0)
+
+    @pytest.mark.parametrize("loss_fraction", [1.0, -0.1])
+    def test_electrical_cable_rejects_loss_fraction_outside_zero_to_one(self, loss_fraction: float):
+        with pytest.raises(InvalidEfficiencyError, match="'c1'"):
+            ElectricalCable(
+                "c1", output_energy=ElectricalPower(0.0), input_connection_id=INPUT, loss_fraction=loss_fraction
+            )
 
     def test_drive_train_divides_by_mechanical_efficiency(self):
         drive_train = DriveTrain(

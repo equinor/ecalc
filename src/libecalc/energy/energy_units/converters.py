@@ -2,6 +2,7 @@ from collections.abc import Callable
 
 from libecalc.energy.converter import Converter
 from libecalc.energy.energy_types import DieselRate, ElectricalPower, Energy, FuelGasRate, MechanicalPower
+from libecalc.energy.errors import InvalidEfficiencyError
 from libecalc.energy.ids import EnergyConnectionId, EnergyUnitId
 
 
@@ -135,6 +136,8 @@ class ElectricalMotor(Converter):
             energy_unit_id=energy_unit_id,
         )
         self._efficiency = efficiency if efficiency is not None else 0.95
+        if not 0 < self._efficiency <= 1:
+            raise InvalidEfficiencyError(name, "Efficiency", self._efficiency, "(0, 1]")
 
     @classmethod
     def get_input_energy_type(cls) -> type[ElectricalPower]:
