@@ -169,7 +169,7 @@ PUMP_SIMULATIONS:
         - RATE_FRACTIONS: {line_1: 0.5, line_2: 0.5}
     CONSTRAINTS:
       line_1:
-        - OUTLET_PRESSURE: 60
+        - OUTLET_PRESSURE: SIM;OUTLET_PRESSURE_1
           PRESSURE_CONTROL: DOWNSTREAM_CHOKE
       line_2:
         - OUTLET_PRESSURE: 60
@@ -181,10 +181,15 @@ def test_rate_ladder(evaluate_model):
     """Two single-speed pumps in parallel, one period per rate.
 
     The connections of ``line_1`` are those into the mixer, the pump, the splitter, the choke and the outlet.
-    ``line_2`` has one into the pressure dropper before them.
+    ``line_2`` has one into the pressure dropper before them. The outlet pressure of ``line_1`` is 0 while it does
+    not run.
     """
     periods = evaluate_model(
-        yaml.safe_load(RATE_LADDER), {"RATE_M3_PER_HOUR": [0.0, 100.0, 600.0, 1000.0, 1600.0, 2400.0]}
+        yaml.safe_load(RATE_LADDER),
+        {
+            "RATE_M3_PER_HOUR": [0.0, 100.0, 600.0, 1000.0, 1600.0, 2400.0],
+            "OUTLET_PRESSURE_1": [0.0, 60.0, 60.0, 60.0, 60.0, 60.0],
+        },
     )
 
     stopped = PumpSummary(speed_rpm=None)

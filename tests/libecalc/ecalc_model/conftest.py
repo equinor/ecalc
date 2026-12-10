@@ -149,7 +149,7 @@ def liquid_stream_factory(expression_evaluator, expression_factory, make_time_se
 def pump_problem_factory(expression_factory):
     def create(
         pump_pipeline: PumpPipeline,
-        outlet_pressure: ExpressionType = "$var.outlet_pressure",
+        outlet_pressure: ExpressionType | TimeSeriesExpression = "$var.outlet_pressure",
         target_process_unit_id: ProcessUnitId | None = None,
         target_process_connection_id: ProcessUnitConnectionId | None = None,
         choke_pressure_control_id: ProcessUnitId | None = None,
@@ -157,7 +157,9 @@ def pump_problem_factory(expression_factory):
     ) -> PumpProblem:
         return PumpProblem(
             constraint=PumpConstraint(
-                outlet_pressure=expression_factory(outlet_pressure),
+                outlet_pressure=outlet_pressure
+                if isinstance(outlet_pressure, TimeSeriesExpression)
+                else expression_factory(outlet_pressure),
                 target_process_unit_id=target_process_unit_id or pump_pipeline.get_process_units()[-2].get_id(),
                 target_process_connection_id=target_process_connection_id
                 or pump_pipeline.get_process_unit_connections()[-1].get_id(),

@@ -79,7 +79,9 @@ class YamlPumpConstraint(YamlBase):
         YamlExpressionType,
         Field(
             title="OUTLET_PRESSURE",
-            description="Requested outlet pressure [bara].",
+            description="Requested outlet pressure [bara]. Greater than 0 in periods where the pump pipeline may get "
+            "a rate, and 0 or greater in the other periods. A pump with no rate does not run, and its outlet is at "
+            "its inlet pressure.",
         ),
     ]
     pressure_control: Annotated[
@@ -87,8 +89,8 @@ class YamlPumpConstraint(YamlBase):
         Field(
             title="PRESSURE_CONTROL",
             description="How to meet OUTLET_PRESSURE when the pump cannot run at a head low enough for it. "
-            "DOWNSTREAM_CHOKE: a choke after the pump drops the excess discharge pressure. NONE: no choke, so the "
-            "discharge pressure may be above OUTLET_PRESSURE. Defaults to NONE.",
+            "DOWNSTREAM_CHOKE: a choke after the pump drops the discharge pressure to OUTLET_PRESSURE. NONE: no "
+            "choke, so the discharge pressure may be above OUTLET_PRESSURE. Defaults to NONE.",
         ),
     ] = YamlPumpPressureControl.NONE
 

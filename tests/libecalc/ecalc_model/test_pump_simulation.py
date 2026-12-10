@@ -1,3 +1,5 @@
+import math
+import re
 import uuid
 
 import pytest
@@ -14,6 +16,7 @@ from libecalc.ecalc_model.process.pump.pump_simulation import (
 from libecalc.ecalc_model.time_series_configuration import TimeSeriesPressureDropperConfiguration
 from libecalc.ecalc_model.validation import InvalidEcalcModelException
 from libecalc.presentation.yaml.domain.expression_time_series_flow_rate import InvalidFlowRateException
+from libecalc.presentation.yaml.domain.time_series_expression import TimeSeriesExpression
 from libecalc.process.process_pipeline.process_pipeline import ProcessPipelineId
 from libecalc.process.process_pipeline.process_unit import ProcessUnitId
 from libecalc.process.stream_distribution.common_stream_distribution import Overflow
@@ -279,6 +282,29 @@ def test_pump_simulation_allows_zero_outlet_pressure_when_not_running(
         pump_problems=_by_pipeline(pump_problem_factory(pump_pipeline, outlet_pressure=0)),
         process_periods=periods,
     )
+
+
+@pytest.mark.parametrize("outlet_pressure", [-5.0, math.nan], ids=["negative", "missing"])
+def test_pump_simulation_rejects_negative_or_missing_outlet_pressure_when_not_running(
+    liquid_stream_factory, pump_problem_factory, pump_pipeline, periods, expression_evaluator_factory, outlet_pressure
+):
+    # A NaN written as a number evaluates to 0, so the value comes from a time series.
+    outlet_pressure_expression = TimeSeriesExpression(
+        expression="$var.outlet_pressure",
+        expression_evaluator=expression_evaluator_factory.from_periods(
+            periods=periods, variables={"$var.outlet_pressure": [150.0, outlet_pressure]}
+        ),
+    )
+
+    with pytest.raises(
+        InvalidEcalcModelException, match=f"must be 0 or greater, got .* in {re.escape(str(periods[1]))}"
+    ):
+        PumpSimulation(
+            name="a",
+            stream_distribution=_individual(liquid_stream_factory(rate=0)),
+            pump_problems=_by_pipeline(pump_problem_factory(pump_pipeline, outlet_pressure=outlet_pressure_expression)),
+            process_periods=periods,
+        )
 
 
 def test_pump_simulation_common_allows_zero_outlet_pressure_without_rate_fraction(
