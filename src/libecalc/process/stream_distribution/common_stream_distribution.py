@@ -2,7 +2,6 @@ import abc
 from collections import defaultdict
 from collections.abc import Hashable, Iterable, Mapping
 from dataclasses import dataclass
-from typing import Generic, TypeVar
 
 import networkx as nx
 
@@ -17,29 +16,25 @@ class HasExcessRate(abc.ABC):
     def get_excess_rate(self, inlet_stream: FluidStream) -> float: ...
 
 
-T = TypeVar("T", bound=Hashable)
-
-
 @dataclass
-class Overflow(Generic[T]):
+class Overflow[T: Hashable]:
     from_id: T
     to_id: T
 
 
-class CommonStreamDistribution(StreamDistribution, Generic[T]):
+class CommonStreamDistribution[T: Hashable](StreamDistribution[T]):
     def __init__(
         self,
         inlet_stream: FluidStream,
         items: Mapping[T, HasExcessRate],
-        rate_fractions: list[float],
+        rate_fractions: Mapping[T, float],
         overflows: list[Overflow[T]],
         fluid_service: FluidService,
     ):
+        if set(rate_fractions) != set(items):
+            raise ValueError("Rate fractions must be given for exactly the items of the stream distribution.")
         self._items = items
-        self._rates = {
-            item_id: inlet_stream.standard_rate_sm3_per_day * rate_fraction
-            for item_id, rate_fraction in zip(items, rate_fractions, strict=True)
-        }
+        self._rates = {item_id: inlet_stream.standard_rate_sm3_per_day * rate_fractions[item_id] for item_id in items}
         self._overflows = overflows
         self._inlet_stream = inlet_stream
         self._fluid_service = fluid_service
@@ -53,9 +48,6 @@ class CommonStreamDistribution(StreamDistribution, Generic[T]):
 
         if not nx.is_directed_acyclic_graph(self._overflow_graph):
             raise EcalcValidationException("Overflow can not be cyclic")
-
-    def get_number_of_streams(self) -> int:
-        return len(self._rates)
 
     def _get_sorted_items(self) -> Iterable[T]:
         return nx.topological_sort(self._overflow_graph)
@@ -95,18 +87,17 @@ class CommonStreamDistribution(StreamDistribution, Generic[T]):
             self._adjusted = self._adjust_for_overflow()
         return self._adjusted
 
-    def get_streams(self) -> list[FluidStream]:
+    def get_streams(self) -> dict[T, FluidStream]:
         rates = self._get_adjusted()
-        streams = {
+        return {
             item_id: self._fluid_service.create_stream_from_standard_rate(
                 fluid_model=self._inlet_stream.fluid_model,
-                standard_rate_m3_per_day=rate,
+                standard_rate_m3_per_day=rates[item_id],
                 temperature_kelvin=self._inlet_stream.temperature_kelvin,
                 pressure_bara=self._inlet_stream.pressure_bara,
             )
-            for item_id, rate in rates.items()
+            for item_id in self._items
         }
-        return [streams[item_id] for item_id in self._items]
 
     def get_active_item_ids(self) -> set[T]:
         """Item ids with a nonzero final rate under this setting, after overflow adjustment."""

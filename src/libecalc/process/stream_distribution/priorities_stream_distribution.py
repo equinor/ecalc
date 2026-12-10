@@ -1,5 +1,5 @@
 import abc
-from collections.abc import Sequence
+from collections.abc import Hashable, Mapping, Sequence
 
 from libecalc.process.fluid_stream.fluid_stream import FluidStream
 from libecalc.process.stream_distribution.stream_distribution import StreamDistribution
@@ -10,32 +10,35 @@ class HasValidity(abc.ABC):
     def is_valid(self, inlet_stream: FluidStream) -> bool: ...
 
 
-def find_first_valid(
-    stream_distributions: Sequence[StreamDistribution], items: Sequence[HasValidity]
-) -> tuple[int, list[FluidStream]]:
+def _is_every_item_valid[T: Hashable](items: Mapping[T, HasValidity], streams: Mapping[T, FluidStream]) -> bool:
+    if set(streams) != set(items):
+        raise ValueError("A stream distribution must have one stream per item.")
+    return all(items[item_id].is_valid(stream) for item_id, stream in streams.items())
+
+
+def find_first_valid[T: Hashable](
+    stream_distributions: Sequence[StreamDistribution[T]], items: Mapping[T, HasValidity]
+) -> tuple[int, dict[T, FluidStream]]:
     """The index of the first stream distribution under which every item is valid, else the last one."""
     assert len(stream_distributions) > 0
     *preferred, last = stream_distributions
     for index, stream_distribution in enumerate(preferred):
         streams = stream_distribution.get_streams()
-        if all(item.is_valid(stream) for item, stream in zip(items, streams, strict=True)):
+        if _is_every_item_valid(items, streams):
             return index, streams
 
     return len(preferred), last.get_streams()
 
 
-class PrioritiesStreamDistribution(StreamDistribution):
-    def __init__(self, stream_distributions: Sequence[StreamDistribution], items: Sequence[HasValidity]):
+class PrioritiesStreamDistribution[T: Hashable](StreamDistribution[T]):
+    def __init__(self, stream_distributions: Sequence[StreamDistribution[T]], items: Mapping[T, HasValidity]):
         self._stream_distributions = tuple(stream_distributions)
-        self._items = tuple(items)
+        self._items = dict(items)
 
-    def get_number_of_streams(self) -> int:
-        return len(self._items)
-
-    def get_streams(self) -> list[FluidStream]:
+    def get_streams(self) -> dict[T, FluidStream]:
         _, streams = self.select()
         return streams
 
-    def select(self) -> tuple[int, list[FluidStream]]:
+    def select(self) -> tuple[int, dict[T, FluidStream]]:
         """The index of the selected stream distribution and its streams."""
         return find_first_valid(self._stream_distributions, self._items)

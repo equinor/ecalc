@@ -1,5 +1,5 @@
-from collections.abc import Sequence
-from uuid import uuid4
+from collections.abc import Mapping, Sequence
+from uuid import UUID, uuid4
 
 import pytest
 from inline_snapshot import snapshot
@@ -35,17 +35,22 @@ class ValidUpToMaximumRate(HasValidity):
         return inlet_stream.standard_rate_sm3_per_day <= MAXIMUM_VALID_RATE
 
 
-class FixedStreams(StreamDistribution):
-    """A stub setting with a fixed, pre-built set of streams, one per item."""
+class FixedStreams(StreamDistribution[UUID]):
+    """A stub setting with a fixed, pre-built stream per item."""
 
-    def __init__(self, streams: list[FluidStream]):
-        self._streams = streams
+    def __init__(self, streams: Mapping[UUID, FluidStream]):
+        self._streams = dict(streams)
 
-    def get_number_of_streams(self) -> int:
-        return len(self._streams)
+    def get_streams(self) -> dict[UUID, FluidStream]:
+        return dict(self._streams)
 
-    def get_streams(self) -> list[FluidStream]:
-        return self._streams
+
+def _rate_fractions(items: Sequence[Item], fractions: Sequence[float]) -> dict[UUID, float]:
+    return {item.id: fraction for item, fraction in zip(items, fractions, strict=True)}
+
+
+def _rates(items: Sequence[Item], streams: Mapping[UUID, FluidStream]) -> list[float]:
+    return [streams[item.id].standard_rate_sm3_per_day for item in items]
 
 
 class TestCommonStreamDistribution:
@@ -58,14 +63,14 @@ class TestCommonStreamDistribution:
         stream_distribution = CommonStreamDistribution(
             inlet_stream=inlet_stream,
             items={item.id: item for item in items},
-            rate_fractions=[0.5, 0.5],
+            rate_fractions=_rate_fractions(items, [0.5, 0.5]),
             overflows=[],
             fluid_service=fluid_service,
         )
 
         streams = stream_distribution.get_streams()
 
-        rates = [stream.standard_rate_sm3_per_day for stream in streams]
+        rates = _rates(items, streams)
         assert rates == [50, 50]
 
     def test_common_stream_with_overflow(self, stream_factory, fluid_service):
@@ -77,14 +82,14 @@ class TestCommonStreamDistribution:
         stream_distribution = CommonStreamDistribution(
             inlet_stream=inlet_stream,
             items={item.id: item for item in items},
-            rate_fractions=[0.5, 0.5],
+            rate_fractions=_rate_fractions(items, [0.5, 0.5]),
             overflows=[Overflow(from_id=items[0].id, to_id=items[1].id)],
             fluid_service=fluid_service,
         )
 
         streams = stream_distribution.get_streams()
 
-        rates = [stream.standard_rate_sm3_per_day for stream in streams]
+        rates = _rates(items, streams)
         assert rates == pytest.approx([45, 55])
 
     def test_common_stream_with_overflow_out_of_capacity(self, stream_factory, fluid_service):
@@ -96,14 +101,14 @@ class TestCommonStreamDistribution:
         stream_distribution = CommonStreamDistribution(
             inlet_stream=inlet_stream,
             items={item.id: item for item in items},
-            rate_fractions=[0.5, 0.5],
+            rate_fractions=_rate_fractions(items, [0.5, 0.5]),
             overflows=[Overflow(from_id=items[0].id, to_id=items[1].id)],
             fluid_service=fluid_service,
         )
 
         streams = stream_distribution.get_streams()
 
-        rates = [stream.standard_rate_sm3_per_day for stream in streams]
+        rates = _rates(items, streams)
         assert rates == pytest.approx([45, 65])
 
     @pytest.mark.parametrize("from_index, to_index", [(0, 1), (2, 0)])
@@ -115,14 +120,14 @@ class TestCommonStreamDistribution:
         stream_distribution = CommonStreamDistribution(
             inlet_stream=inlet_stream,
             items={item.id: item for item in items},
-            rate_fractions=[0.2, 0.3, 0.5],
+            rate_fractions=_rate_fractions(items, [0.2, 0.3, 0.5]),
             overflows=[Overflow(from_id=items[from_index].id, to_id=items[to_index].id)],
             fluid_service=fluid_service,
         )
 
         streams = stream_distribution.get_streams()
 
-        rates = [stream.standard_rate_sm3_per_day for stream in streams]
+        rates = _rates(items, streams)
         assert rates == pytest.approx([20, 30, 50])
 
     @pytest.mark.snapshot
@@ -137,7 +142,7 @@ class TestCommonStreamDistribution:
             CommonStreamDistribution(
                 inlet_stream=inlet_stream,
                 items={item.id: item for item in items},
-                rate_fractions=[0.5, 0.5],
+                rate_fractions=_rate_fractions(items, [0.5, 0.5]),
                 overflows=[
                     Overflow(from_id=items[0].id, to_id=items[1].id),
                     Overflow(from_id=items[1].id, to_id=items[0].id),
@@ -147,13 +152,24 @@ class TestCommonStreamDistribution:
 
         assert str(exc_info.value) == snapshot("Overflow can not be cyclic")
 
+    def test_common_stream_rejects_rate_fractions_for_other_items(self, stream_factory, fluid_service):
+        items = [Item(capacity=100), Item(capacity=100)]
+        with pytest.raises(ValueError):
+            CommonStreamDistribution(
+                inlet_stream=stream_factory(standard_rate_m3_per_day=100),
+                items={item.id: item for item in items},
+                rate_fractions={items[0].id: 1.0, uuid4(): 0.0},
+                overflows=[],
+                fluid_service=fluid_service,
+            )
+
     def test_get_active_item_ids_excludes_zero_fraction_without_overflow(self, stream_factory, fluid_service):
         inlet_stream = stream_factory(standard_rate_m3_per_day=100)
         items = [Item(capacity=100), Item(capacity=100)]
         stream_distribution = CommonStreamDistribution(
             inlet_stream=inlet_stream,
             items={item.id: item for item in items},
-            rate_fractions=[1.0, 0.0],
+            rate_fractions=_rate_fractions(items, [1.0, 0.0]),
             overflows=[],
             fluid_service=fluid_service,
         )
@@ -166,7 +182,7 @@ class TestCommonStreamDistribution:
         stream_distribution = CommonStreamDistribution(
             inlet_stream=inlet_stream,
             items={item.id: item for item in items},
-            rate_fractions=[0.5, 0.0],
+            rate_fractions=_rate_fractions(items, [0.5, 0.0]),
             overflows=[Overflow(from_id=items[0].id, to_id=items[1].id)],
             fluid_service=fluid_service,
         )
@@ -182,7 +198,7 @@ class TestCommonStreamDistribution:
         stream_distribution = CommonStreamDistribution(
             inlet_stream=inlet_stream,
             items={item.id: item for item in items},
-            rate_fractions=[1.0, 0.0],
+            rate_fractions=_rate_fractions(items, [1.0, 0.0]),
             overflows=[Overflow(from_id=items[0].id, to_id=items[1].id)],
             fluid_service=fluid_service,
         )
@@ -196,7 +212,7 @@ class TestCommonStreamDistribution:
         stream_distribution = CommonStreamDistribution(
             inlet_stream=inlet_stream,
             items={item.id: item for item in items},
-            rate_fractions=[1.0, 0.0],
+            rate_fractions=_rate_fractions(items, [1.0, 0.0]),
             overflows=[Overflow(from_id=items[0].id, to_id=items[1].id)],
             fluid_service=fluid_service,
         )
@@ -210,7 +226,7 @@ class TestCommonStreamDistribution:
         stream_distribution = CommonStreamDistribution(
             inlet_stream=inlet_stream,
             items={item.id: item for item in items},
-            rate_fractions=[1.0, 0.0],
+            rate_fractions=_rate_fractions(items, [1.0, 0.0]),
             overflows=[],
             fluid_service=fluid_service,
         )
@@ -221,14 +237,23 @@ class TestCommonStreamDistribution:
 
 class TestPrioritiesStreamDistribution:
     @staticmethod
-    def _setting(rates: Sequence[float], stream_factory) -> FixedStreams:
-        return FixedStreams([stream_factory(standard_rate_m3_per_day=rate) for rate in rates])
+    def _setting(item_ids: Sequence[UUID], rates: Sequence[float], stream_factory) -> FixedStreams:
+        return FixedStreams(
+            {
+                item_id: stream_factory(standard_rate_m3_per_day=rate)
+                for item_id, rate in zip(item_ids, rates, strict=True)
+            }
+        )
+
+    @staticmethod
+    def _items() -> dict[UUID, ValidUpToMaximumRate]:
+        return {uuid4(): ValidUpToMaximumRate(), uuid4(): ValidUpToMaximumRate()}
 
     def test_select_picks_the_first_valid_setting(self, stream_factory):
-        items = [ValidUpToMaximumRate(), ValidUpToMaximumRate()]
-        too_high = self._setting([150.0, 150.0], stream_factory)
-        first_valid = self._setting([50.0, 50.0], stream_factory)
-        also_valid = self._setting([10.0, 10.0], stream_factory)
+        items = self._items()
+        too_high = self._setting(list(items), [150.0, 150.0], stream_factory)
+        first_valid = self._setting(list(items), [50.0, 30.0], stream_factory)
+        also_valid = self._setting(list(items), [10.0, 10.0], stream_factory)
         stream_distribution = PrioritiesStreamDistribution(
             stream_distributions=[too_high, first_valid, also_valid], items=items
         )
@@ -236,13 +261,15 @@ class TestPrioritiesStreamDistribution:
         index, streams = stream_distribution.select()
 
         assert index == 1
-        assert [stream.standard_rate_sm3_per_day for stream in streams] == [50.0, 50.0]
+        assert {item_id: stream.standard_rate_sm3_per_day for item_id, stream in streams.items()} == dict(
+            zip(items, [50.0, 30.0], strict=True)
+        )
 
     def test_select_falls_back_to_the_last_setting_when_none_is_valid(self, stream_factory):
-        items = [ValidUpToMaximumRate(), ValidUpToMaximumRate()]
-        too_high_a = self._setting([150.0, 150.0], stream_factory)
-        too_high_b = self._setting([200.0, 200.0], stream_factory)
-        last = self._setting([300.0, 300.0], stream_factory)
+        items = self._items()
+        too_high_a = self._setting(list(items), [150.0, 150.0], stream_factory)
+        too_high_b = self._setting(list(items), [200.0, 200.0], stream_factory)
+        last = self._setting(list(items), [300.0, 300.0], stream_factory)
         stream_distribution = PrioritiesStreamDistribution(
             stream_distributions=[too_high_a, too_high_b, last], items=items
         )
@@ -250,13 +277,22 @@ class TestPrioritiesStreamDistribution:
         index, streams = stream_distribution.select()
 
         assert index == 2
-        assert [stream.standard_rate_sm3_per_day for stream in streams] == [300.0, 300.0]
+        assert [stream.standard_rate_sm3_per_day for stream in streams.values()] == [300.0, 300.0]
 
     def test_get_streams_matches_select(self, stream_factory):
-        items = [ValidUpToMaximumRate(), ValidUpToMaximumRate()]
-        first_valid = self._setting([50.0, 50.0], stream_factory)
+        items = self._items()
+        first_valid = self._setting(list(items), [50.0, 50.0], stream_factory)
         stream_distribution = PrioritiesStreamDistribution(stream_distributions=[first_valid], items=items)
 
         _, selected_streams = stream_distribution.select()
 
         assert stream_distribution.get_streams() == selected_streams
+
+    def test_select_rejects_a_setting_without_a_stream_for_every_item(self, stream_factory):
+        items = self._items()
+        first_item_only = self._setting(list(items)[:1], [50.0], stream_factory)
+        last = self._setting(list(items), [50.0, 50.0], stream_factory)
+        stream_distribution = PrioritiesStreamDistribution(stream_distributions=[first_item_only, last], items=items)
+
+        with pytest.raises(ValueError):
+            stream_distribution.select()

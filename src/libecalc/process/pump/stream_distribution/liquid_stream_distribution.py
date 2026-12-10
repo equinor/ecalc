@@ -1,11 +1,9 @@
 import abc
+from collections.abc import Hashable
 
 from libecalc.process.pump.liquid_stream import LiquidStream
 
 
-class LiquidStreamDistribution(abc.ABC):
+class LiquidStreamDistribution[T: Hashable](abc.ABC):
     @abc.abstractmethod
-    def get_number_of_streams(self) -> int: ...
-
-    @abc.abstractmethod
-    def get_streams(self) -> list[LiquidStream]: ...
+    def get_streams(self) -> dict[T, LiquidStream]: ...

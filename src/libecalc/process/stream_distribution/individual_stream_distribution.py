@@ -1,15 +1,12 @@
-from collections.abc import Sequence
+from collections.abc import Hashable, Mapping
 
 from libecalc.process.fluid_stream.fluid_stream import FluidStream
 from libecalc.process.stream_distribution.stream_distribution import StreamDistribution
 
 
-class IndividualStreamDistribution(StreamDistribution):
-    def __init__(self, streams: Sequence[FluidStream]):
-        self._streams = streams
+class IndividualStreamDistribution[T: Hashable](StreamDistribution[T]):
+    def __init__(self, streams: Mapping[T, FluidStream]):
+        self._streams = dict(streams)
 
-    def get_number_of_streams(self) -> int:
-        return len(self._streams)
-
-    def get_streams(self) -> list[FluidStream]:
-        return list(self._streams)
+    def get_streams(self) -> dict[T, FluidStream]:
+        return dict(self._streams)

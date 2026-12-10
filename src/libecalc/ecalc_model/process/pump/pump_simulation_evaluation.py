@@ -109,7 +109,9 @@ def evaluate_pump_simulation(
     pipelines = _get_pump_pipelines(pump_simulation, pump_pipelines)
     _reject_pump_in_several_pipelines(pump_simulation, pipelines)
     runtimes = [_PumpPipelineRuntime.build(pump_simulation, pipeline) for pipeline in pipelines]
-    inlet = _read_stream_distribution(pump_simulation.get_stream_distribution())
+    inlet = _read_stream_distribution(
+        pump_simulation.get_stream_distribution(), pump_simulation.get_pump_pipeline_ids()
+    )
 
     return PumpSimulationResult(
         pump_simulation_id=pump_simulation.get_id(),
@@ -246,17 +248,19 @@ class _LiquidStreamValues:
 
 @value_object
 class _CommonInlet:
-    """One inlet stream and its rate fractions, as ``rate_fractions_by_setting[setting][pipeline]``."""
+    """One inlet stream and its rate fractions, as ``rate_fractions_by_setting[setting][pipeline_id]``."""
 
     inlet_stream: _LiquidStreamValues
-    rate_fractions_by_setting: Sequence[Sequence[Mapping[Period, float]]]
+    rate_fractions_by_setting: Sequence[Mapping[ProcessPipelineId, Mapping[Period, float]]]
 
-    def get_stream_distributions(self, period: Period) -> list[LiquidStreamDistribution]:
+    def get_stream_distributions(self, period: Period) -> list[LiquidStreamDistribution[ProcessPipelineId]]:
         inlet_stream = self.inlet_stream.get_stream(period)
         return [
             LiquidCommonStreamDistribution(
                 inlet_stream=inlet_stream,
-                rate_fractions=[rate_fraction[period] for rate_fraction in rate_fractions],
+                rate_fractions={
+                    pipeline_id: rate_fraction[period] for pipeline_id, rate_fraction in rate_fractions.items()
+                },
             )
             for rate_fractions in self.rate_fractions_by_setting
         ]
@@ -266,31 +270,42 @@ class _CommonInlet:
 class _IndividualInlets:
     """One inlet stream per pipeline, which is a single setting."""
 
-    inlet_streams: Sequence[_LiquidStreamValues]
+    inlet_streams: Mapping[ProcessPipelineId, _LiquidStreamValues]
 
-    def get_stream_distributions(self, period: Period) -> list[LiquidStreamDistribution]:
+    def get_stream_distributions(self, period: Period) -> list[LiquidStreamDistribution[ProcessPipelineId]]:
         return [
             LiquidIndividualStreamDistribution(
-                streams=[inlet_stream.get_stream(period) for inlet_stream in self.inlet_streams]
+                streams={
+                    pipeline_id: inlet_stream.get_stream(period)
+                    for pipeline_id, inlet_stream in self.inlet_streams.items()
+                }
             )
         ]
 
 
-def _read_stream_distribution(stream_distribution: PumpStreamDistributionConfig) -> _CommonInlet | _IndividualInlets:
+def _read_stream_distribution(
+    stream_distribution: PumpStreamDistributionConfig, pump_pipeline_ids: Sequence[ProcessPipelineId]
+) -> _CommonInlet | _IndividualInlets:
     match stream_distribution:
         case PumpCommonStreamDistributionConfig():
             return _CommonInlet(
                 inlet_stream=_LiquidStreamValues.read(stream_distribution.inlet_stream),
                 rate_fractions_by_setting=[
-                    [rate_fraction.get_masked_items() for rate_fraction in setting.rate_fractions]
+                    {
+                        pipeline_id: rate_fraction.get_masked_items()
+                        for pipeline_id, rate_fraction in zip(pump_pipeline_ids, setting.rate_fractions, strict=True)
+                    }
                     for setting in stream_distribution.settings
                 ],
             )
         case PumpIndividualStreamDistributionConfig():
             return _IndividualInlets(
-                inlet_streams=[
-                    _LiquidStreamValues.read(inlet_stream) for inlet_stream in stream_distribution.inlet_streams
-                ]
+                inlet_streams={
+                    pipeline_id: _LiquidStreamValues.read(inlet_stream)
+                    for pipeline_id, inlet_stream in zip(
+                        pump_pipeline_ids, stream_distribution.inlet_streams, strict=True
+                    )
+                }
             )
         case _:
             assert_never(stream_distribution)
@@ -335,7 +350,7 @@ def _evaluate_period(
 ) -> PumpSimulationPeriodResult:
     for runtime in runtimes:
         runtime.set_pressure_drops(period)
-    pipelines = [_PumpPipelineInPeriod(runtime, period) for runtime in runtimes]
+    pipelines = {runtime.pump_pipeline.get_id(): _PumpPipelineInPeriod(runtime, period) for runtime in runtimes}
     selected_setting_index, streams = LiquidPrioritiesStreamDistribution(
         stream_distributions=inlet.get_stream_distributions(period), items=pipelines
     ).select()
@@ -343,7 +358,7 @@ def _evaluate_period(
     return PumpSimulationPeriodResult(
         period=period,
         selected_setting_index=selected_setting_index,
-        pipeline_results=tuple(pipeline.evaluate(stream) for pipeline, stream in zip(pipelines, streams, strict=True)),
+        pipeline_results=tuple(pipeline.evaluate(streams[pipeline_id]) for pipeline_id, pipeline in pipelines.items()),
     )
 
 
