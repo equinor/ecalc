@@ -31,16 +31,25 @@ class CommonStreamDistribution[T: Hashable](StreamDistribution[T]):
         overflows: list[Overflow[T]],
         fluid_service: FluidService,
     ):
-        if set(rate_fractions) != set(items):
-            raise ValueError("Rate fractions must be given for exactly the items of the stream distribution.")
+        unknown_item_ids = set(rate_fractions) - set(items)
+        if unknown_item_ids:
+            raise ValueError(f"Rate fractions are given for unknown items: {sorted(map(str, unknown_item_ids))}.")
+        for overflow in overflows:
+            if overflow.from_id not in rate_fractions or overflow.to_id not in rate_fractions:
+                raise ValueError(
+                    f"Overflow from {overflow.from_id} to {overflow.to_id} must be between items with a rate fraction."
+                )
         self._items = items
-        self._rates = {item_id: inlet_stream.standard_rate_sm3_per_day * rate_fractions[item_id] for item_id in items}
+        self._rates = {
+            item_id: inlet_stream.standard_rate_sm3_per_day * rate_fraction
+            for item_id, rate_fraction in rate_fractions.items()
+        }
         self._overflows = overflows
         self._inlet_stream = inlet_stream
         self._fluid_service = fluid_service
         self._adjusted: dict[T, float] | None = None
         self._overflow_graph: nx.DiGraph[T] = nx.DiGraph()
-        for item_id in self._items.keys():
+        for item_id in self._rates:
             self._overflow_graph.add_node(item_id)
 
         for overflow in self._overflows:
@@ -96,10 +105,10 @@ class CommonStreamDistribution[T: Hashable](StreamDistribution[T]):
                 temperature_kelvin=self._inlet_stream.temperature_kelvin,
                 pressure_bara=self._inlet_stream.pressure_bara,
             )
-            for item_id in self._items
+            for item_id in self._rates
         }
 
     def get_active_item_ids(self) -> set[T]:
         """Item ids with a nonzero final rate under this setting, after overflow adjustment."""
         rates = self._get_adjusted()
-        return {item_id for item_id in self._items if rates[item_id] > 0.0}
+        return {item_id for item_id in self._rates if rates[item_id] > 0.0}
