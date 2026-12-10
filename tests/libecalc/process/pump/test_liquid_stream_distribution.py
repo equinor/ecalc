@@ -32,13 +32,20 @@ def _stream(rate_m3_per_hour: float, pressure_bara: float = 10.0) -> LiquidStrea
     )
 
 
-def _priorities(rates_m3_per_hour_by_distribution: Sequence[Sequence[float]]) -> LiquidPrioritiesStreamDistribution:
+ITEM_IDS = ("a", "b")
+
+
+def _priorities(
+    rates_m3_per_hour_by_distribution: Sequence[Sequence[float]],
+) -> LiquidPrioritiesStreamDistribution[str]:
     return LiquidPrioritiesStreamDistribution(
         stream_distributions=[
-            LiquidIndividualStreamDistribution([_stream(rate) for rate in rates])
+            LiquidIndividualStreamDistribution(
+                {item_id: _stream(rate) for item_id, rate in zip(ITEM_IDS, rates, strict=False)}
+            )
             for rates in rates_m3_per_hour_by_distribution
         ],
-        items=[StubItem(), StubItem()],
+        items={item_id: StubItem() for item_id in ITEM_IDS},
     )
 
 
@@ -58,7 +65,7 @@ def test_selects_the_first_stream_distribution_where_every_item_is_valid_else_th
     index, streams = stream_distribution.select()
 
     assert index == selected_index
-    assert [stream.volumetric_rate_m3_per_hour for stream in streams] == pytest.approx(
+    assert [streams[item_id].volumetric_rate_m3_per_hour for item_id in ITEM_IDS] == pytest.approx(
         rates_m3_per_hour_by_distribution[selected_index]
     )
     assert stream_distribution.get_streams() == streams
@@ -66,21 +73,23 @@ def test_selects_the_first_stream_distribution_where_every_item_is_valid_else_th
 
 def test_common_stream_is_divided_by_the_rate_fractions():
     stream_distribution = LiquidCommonStreamDistribution(
-        inlet_stream=_stream(1200.0, pressure_bara=7.0), rate_fractions=[0.25, 0.75, 0.0]
+        inlet_stream=_stream(1200.0, pressure_bara=7.0), rate_fractions={"a": 0.25, "b": 0.75, "c": 0.0}
     )
 
     streams = stream_distribution.get_streams()
 
-    assert [stream.volumetric_rate_m3_per_hour for stream in streams] == pytest.approx([300.0, 900.0, 0.0])
-    assert [stream.pressure_bara for stream in streams] == [7.0, 7.0, 7.0]
-    assert [stream.density_kg_per_m3 for stream in streams] == [DENSITY_KG_PER_M3] * 3
+    assert {item_id: stream.volumetric_rate_m3_per_hour for item_id, stream in streams.items()} == pytest.approx(
+        {"a": 300.0, "b": 900.0, "c": 0.0}
+    )
+    assert [stream.pressure_bara for stream in streams.values()] == [7.0, 7.0, 7.0]
+    assert [stream.density_kg_per_m3 for stream in streams.values()] == [DENSITY_KG_PER_M3] * 3
 
 
 @pytest.mark.parametrize(
     "rates_m3_per_hour_by_distribution",
     [
         pytest.param([], id="no stream distribution"),
-        pytest.param([[600.0, 0.0], [600.0]], id="another number of streams than items"),
+        pytest.param([[600.0, 0.0], [600.0]], id="not one stream per item"),
     ],
 )
 def test_rejects_stream_distributions_that_do_not_match_the_items(rates_m3_per_hour_by_distribution):
