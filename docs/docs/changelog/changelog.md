@@ -1,5 +1,34 @@
 # Changelog
 
+## [15.13.0](https://github.com/equinor/ecalc/compare/v15.12.0...v15.13.0) (2026-12-11)
+
+
+### Features
+
+* add INACTIVE to common stream settings ([#2015](https://github.com/equinor/ecalc/issues/2015)) ([06bdb73](https://github.com/equinor/ecalc/commit/06bdb730e7e86b4a03c4736de90fd11739a63642))
+* add m3/h unit ([#2007](https://github.com/equinor/ecalc/issues/2007)) ([937eb8b](https://github.com/equinor/ecalc/commit/937eb8bdbd4357c44b8b94a3142f97fab97d8e08))
+* key rate fractions and inlet streams by pipeline name ([#1995](https://github.com/equinor/ecalc/issues/1995)) ([15d2520](https://github.com/equinor/ecalc/commit/15d2520e31a38fd44dc4c9d94c5678bd69aa8eb5))
+
+
+### Bug Fixes
+
+* **libecalc.fixtures:** fix export train compressor flash failures ([#2001](https://github.com/equinor/ecalc/issues/2001)) ([69abf40](https://github.com/equinor/ecalc/commit/69abf400b8a61cbab30a08780fffc5284faaeaa3))
+* replace orjson with pydantic_core in json output ([c1d9387](https://github.com/equinor/ecalc/commit/c1d9387959828dcec39413185ee3876f19f55410))
+* validate electrical motor and cable efficiency range ([#2013](https://github.com/equinor/ecalc/issues/2013)) ([662b208](https://github.com/equinor/ecalc/commit/662b208b04175ffc9a1fdd2ad7ee50f234fc24fe))
+
+
+### Miscellaneous Chores
+
+* **deps:** bump actions/setup-node from 7.1.0 to 7.2.0 ([08587eb](https://github.com/equinor/ecalc/commit/08587eb52fca303e71cfe9245b79882138f9656f))
+* **deps:** bump astral-sh/setup-uv from 10.4.0 to 10.4.1 ([510ebe5](https://github.com/equinor/ecalc/commit/510ebe5efb0e90aab0e92ddcd2265510e1631519))
+* **deps:** bump astral-sh/setup-uv from 10.4.1 to 10.4.2 ([868b71d](https://github.com/equinor/ecalc/commit/868b71d44b90971fba63caedf4fc30fb32c4b588))
+
+
+### Code Refactoring
+
+* allow gas stream distribution settings to leave out items ([#2011](https://github.com/equinor/ecalc/issues/2011)) ([327d655](https://github.com/equinor/ecalc/commit/327d655cd13409d171d350be9a58fbbeacae5ffd))
+* key stream distribution streams by item ([#2006](https://github.com/equinor/ecalc/issues/2006)) ([ac2f555](https://github.com/equinor/ecalc/commit/ac2f5555d523c2d0be2ab092a900b77fb03bce02))
+
 ## [15.12.0](https://github.com/equinor/ecalc/compare/v15.11.0...v15.12.0) (2026-12-07)
 
 
