@@ -6,6 +6,7 @@ from dataclasses import dataclass
 import networkx as nx
 
 from libecalc.common.errors.ecalc_validation_error import EcalcValidationException
+from libecalc.common.errors.exceptions import ProgrammingError
 from libecalc.process.fluid_stream.fluid_service import FluidService
 from libecalc.process.fluid_stream.fluid_stream import FluidStream
 from libecalc.process.stream_distribution.stream_distribution import StreamDistribution
@@ -33,10 +34,10 @@ class CommonStreamDistribution[T: Hashable](StreamDistribution[T]):
     ):
         unknown_item_ids = set(rate_fractions) - set(items)
         if unknown_item_ids:
-            raise ValueError(f"Rate fractions are given for unknown items: {sorted(map(str, unknown_item_ids))}.")
+            raise ProgrammingError(f"Rate fractions are given for unknown items: {sorted(map(str, unknown_item_ids))}.")
         for overflow in overflows:
             if overflow.from_id not in rate_fractions or overflow.to_id not in rate_fractions:
-                raise ValueError(
+                raise EcalcValidationException(
                     f"Overflow from {overflow.from_id} to {overflow.to_id} must be between items with a rate fraction."
                 )
         self._items = items

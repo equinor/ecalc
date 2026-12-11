@@ -5,6 +5,7 @@ import pytest
 from inline_snapshot import snapshot
 
 from libecalc.common.errors.ecalc_validation_error import EcalcValidationException
+from libecalc.common.errors.exceptions import ProgrammingError
 from libecalc.process.fluid_stream.fluid_stream import FluidStream
 from libecalc.process.stream_distribution.common_stream_distribution import (
     CommonStreamDistribution,
@@ -154,7 +155,7 @@ class TestCommonStreamDistribution:
 
     def test_common_stream_rejects_rate_fractions_for_unknown_items(self, stream_factory, fluid_service):
         items = [Item(capacity=100), Item(capacity=100)]
-        with pytest.raises(ValueError):
+        with pytest.raises(ProgrammingError):
             CommonStreamDistribution(
                 inlet_stream=stream_factory(standard_rate_m3_per_day=100),
                 items={item.id: item for item in items},
@@ -181,7 +182,7 @@ class TestCommonStreamDistribution:
         self, stream_factory, fluid_service, from_index, to_index
     ):
         items = [Item(capacity=100), Item(capacity=100), Item(capacity=100)]
-        with pytest.raises(ValueError):
+        with pytest.raises(EcalcValidationException):
             CommonStreamDistribution(
                 inlet_stream=stream_factory(standard_rate_m3_per_day=100),
                 items={item.id: item for item in items},
@@ -331,5 +332,5 @@ class TestPrioritiesStreamDistribution:
         last = self._setting(list(items), [50.0, 50.0], stream_factory)
         stream_distribution = PrioritiesStreamDistribution(stream_distributions=[unknown_item, last], items=items)
 
-        with pytest.raises(ValueError):
+        with pytest.raises(ProgrammingError):
             stream_distribution.select()
