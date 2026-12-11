@@ -30,7 +30,7 @@ from libecalc.process.stream_distribution.common_stream_distribution import Over
 
 @value_object
 class CommonStreamSettings:
-    rate_fractions: list[TimeSeriesExpression]
+    rate_fractions: dict[ProcessPipelineId, TimeSeriesExpression]
     overflow: list[Overflow]
 
 

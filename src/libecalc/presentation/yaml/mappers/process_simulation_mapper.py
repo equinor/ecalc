@@ -476,38 +476,23 @@ class ProcessSimulationMapper:
             case YamlCommonStreamDistribution():
                 settings = []
                 for setting in yaml_stream_distribution.settings:
-                    rate_fractions: list[TimeSeriesExpression] = []
-                    for target in yaml_process_simulation.targets:
-                        rate_fractions.append(
-                            TimeSeriesExpression(
-                                expression=setting.rate_fractions[target],
-                                expression_evaluator=self._expression_evaluator,
-                                condition=None,
-                            )
+                    rate_fractions = {
+                        process_pipeline_reference_to_id_map[target]: TimeSeriesExpression(
+                            expression=setting.rate_fractions[target],
+                            expression_evaluator=self._expression_evaluator,
+                            condition=None,
                         )
+                        for target in yaml_process_simulation.targets
+                        if target in setting.rate_fractions
+                    }
 
-                    overflows = []
-                    for overflow in setting.overflow or []:
-                        try:
-                            to_id = process_pipeline_reference_to_id_map[overflow.to_reference]
-                        except KeyError as e:
-                            raise EcalcValidationException(
-                                f"Process system reference '{overflow.to_reference}' defined in overflow does not exist."
-                            ) from e
-
-                        try:
-                            from_id = process_pipeline_reference_to_id_map[overflow.from_reference]
-                        except KeyError as e:
-                            raise EcalcValidationException(
-                                f"Process system reference '{overflow.from_reference}' defined in overflow does not exist."
-                            ) from e
-
-                        overflows.append(
-                            Overflow(
-                                to_id=to_id,
-                                from_id=from_id,
-                            )
+                    overflows = [
+                        Overflow(
+                            to_id=process_pipeline_reference_to_id_map[overflow.to_reference],
+                            from_id=process_pipeline_reference_to_id_map[overflow.from_reference],
                         )
+                        for overflow in setting.overflow or []
+                    ]
                     settings.append(
                         CommonStreamSettings(
                             rate_fractions=rate_fractions,

@@ -69,11 +69,30 @@ class YamlProcessSimulation(YamlBase):
         match self.stream_distribution:
             case YamlCommonStreamDistribution():
                 for setting_number, setting in enumerate(self.stream_distribution.settings, start=1):
+                    inactive = setting.inactive or []
+                    both = [target for target in inactive if target in setting.rate_fractions]
+                    if both:
+                        raise ValueError(
+                            f"Common stream setting {setting_number}: {', '.join(both)} can not be in both "
+                            "RATE_FRACTIONS and INACTIVE."
+                        )
                     validate_keys_match_targets(
-                        keys=setting.rate_fractions,
+                        keys=[*setting.rate_fractions, *inactive],
                         targets=self.targets,
-                        subject=f"RATE_FRACTIONS in common stream setting {setting_number}",
+                        subject=f"RATE_FRACTIONS and INACTIVE in common stream setting {setting_number}",
                     )
+                    for overflow in setting.overflow or []:
+                        for reference in (overflow.from_reference, overflow.to_reference):
+                            if reference not in self.targets:
+                                raise ValueError(
+                                    f"Common stream setting {setting_number}: OVERFLOW can not be to or from "
+                                    f"{reference}, which is not in TARGETS."
+                                )
+                            if reference in inactive:
+                                raise ValueError(
+                                    f"Common stream setting {setting_number}: OVERFLOW can not be to or from "
+                                    f"{reference}, which is INACTIVE."
+                                )
             case YamlIndividualStreamDistribution():
                 validate_keys_match_targets(
                     keys=self.stream_distribution.inlet_streams,

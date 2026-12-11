@@ -1,6 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
+from libecalc.presentation.yaml.yaml_types.process.yaml_stream_distribution import YamlOverflow
 from libecalc.testing.process_builders import (
     YamlCommonStreamDistributionBuilder,
     YamlIndividualStreamDistributionBuilder,
@@ -39,9 +40,37 @@ def test_common_stream_requires_a_rate_fraction_for_each_target():
 
     with pytest.raises(
         ValidationError,
-        match="RATE_FRACTIONS in common stream setting 1 must have one entry per target in TARGETS "
+        match="RATE_FRACTIONS and INACTIVE in common stream setting 1 must have one entry per target in TARGETS "
         r"\(train_a, train_b\): missing train_b\.",
     ):
+        _simulation_with_targets_a_and_b(stream_distribution).validate()
+
+
+def test_common_stream_rejects_target_in_both_rate_fractions_and_inactive():
+    stream_distribution = (
+        YamlCommonStreamDistributionBuilder()
+        .with_test_data()
+        .with_rate_fractions({"train_a": 1.0, "train_b": 0.0}, inactive=["train_b"])
+        .validate()
+    )
+
+    with pytest.raises(ValidationError, match="train_b can not be in both RATE_FRACTIONS and INACTIVE"):
+        _simulation_with_targets_a_and_b(stream_distribution).validate()
+
+
+def test_common_stream_rejects_overflow_with_inactive_target():
+    stream_distribution = (
+        YamlCommonStreamDistributionBuilder()
+        .with_test_data()
+        .with_rate_fractions(
+            {"train_a": 1.0},
+            inactive=["train_b"],
+            overflow=[YamlOverflow(from_reference="train_a", to_reference="train_b")],
+        )
+        .validate()
+    )
+
+    with pytest.raises(ValidationError, match="OVERFLOW can not be to or from train_b, which is INACTIVE"):
         _simulation_with_targets_a_and_b(stream_distribution).validate()
 
 

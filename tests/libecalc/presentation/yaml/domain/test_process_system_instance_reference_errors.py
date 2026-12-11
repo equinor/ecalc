@@ -325,7 +325,7 @@ class TestOverflowReferenceNotFound:
             .with_name("my_sim")
             .with_pipeline(pipeline)
             .with_stream_distribution(stream_distribution)
-        ).validate()
+        ).construct()
 
         asset = (
             YamlAssetBuilder()
@@ -335,7 +335,7 @@ class TestOverflowReferenceNotFound:
             .with_process_pipelines([pipeline])
             .with_process_simulations([simulation])
             .with_definitions(YamlDefinitionsBuilder().with_test_data().validate())
-        ).validate()
+        ).construct()
 
         model = yaml_model_factory(configuration=_asset_to_stream(asset), resources={}, nextgen=True)
 
@@ -346,8 +346,8 @@ class TestOverflowReferenceNotFound:
 Validation error
 
 	Object starting on line 50
-	Location: PROCESS_SIMULATIONS.my_sim
-	Message: Invalid process reference 'nonexistent_pipeline'. Available references: train_1, my_sim
+	Location: PROCESS_SIMULATIONS[0]
+	Message: Common stream setting 1: OVERFLOW can not be to or from nonexistent_pipeline, which is not in TARGETS.
 """)
 
     @pytest.mark.snapshot
@@ -369,7 +369,7 @@ Validation error
             .with_name("my_sim")
             .with_pipeline(pipeline)
             .with_stream_distribution(stream_distribution)
-        ).validate()
+        ).construct()
 
         asset = (
             YamlAssetBuilder()
@@ -379,7 +379,7 @@ Validation error
             .with_process_pipelines([pipeline])
             .with_process_simulations([simulation])
             .with_definitions(YamlDefinitionsBuilder().with_test_data().validate())
-        ).validate()
+        ).construct()
 
         model = yaml_model_factory(configuration=_asset_to_stream(asset), resources={}, nextgen=True)
 
@@ -390,6 +390,6 @@ Validation error
 Validation error
 
 	Object starting on line 50
-	Location: PROCESS_SIMULATIONS.my_sim
-	Message: Invalid process reference 'nonexistent_pipeline'. Available references: train_1, my_sim
+	Location: PROCESS_SIMULATIONS[0]
+	Message: Common stream setting 1: OVERFLOW can not be to or from nonexistent_pipeline, which is not in TARGETS.
 """)
