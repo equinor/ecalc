@@ -2,6 +2,7 @@ import abc
 
 from libecalc.energy import ElectricalPower, Energy, EnergyUnit, EnergyUnitId, MechanicalPower
 from libecalc.energy.energy_failure import EnergyFailure, capacity_failures, check_capacity
+from libecalc.energy.errors import InvalidEfficiencyError
 from libecalc.energy.ids import EnergyConnectionId
 
 
@@ -68,6 +69,8 @@ class ElectricalCable(Transporter):
             energy_unit_id=energy_unit_id,
         )
         self._loss_fraction = loss_fraction if loss_fraction is not None else 0.0
+        if not 0 <= self._loss_fraction < 1:
+            raise InvalidEfficiencyError(name, "Loss fraction", self._loss_fraction, "[0, 1)")
 
     @classmethod
     def get_energy_type(cls) -> type[ElectricalPower]:

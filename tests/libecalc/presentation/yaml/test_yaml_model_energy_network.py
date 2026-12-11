@@ -558,3 +558,57 @@ def test_generator_set_changes_on_the_same_date_are_reported(latest_network_data
 
     with pytest.raises(ModelValidationException, match="Only one model event is allowed per date.*2021-01-01"):
         model.get_energy_network()
+
+
+_EFFICIENCY_UNITS = [("ELECTRICAL_MOTOR", "MECHANICAL_CONSUMER"), ("ELECTRICAL_CABLE", "ELECTRICAL_CONSUMER")]
+
+
+def _efficiency_model(unit_type, consumer_type, efficiency_values, yaml_model_factory):
+    asset = (
+        YamlAssetBuilder()
+        .with_time_series([YamlTimeSeriesBuilder().with_name("SIM1").with_type("DEFAULT").with_file("SIM1").validate()])
+        .with_start("2020-01-01")
+        .with_end("2022-01-01")
+        .validate()
+    )
+    data = asset.model_dump(by_alias=True, exclude_unset=True, mode="json")
+    data["ENERGY_NETWORK"] = {
+        "SOURCES": [{"NAME": "grid", "TYPE": "ELECTRICAL_SOURCE"}],
+        "UNITS": [
+            {"NAME": "link", "TYPE": unit_type, "INPUT": "grid", "EFFICIENCY": "SIM1;EFF"},
+            {"NAME": "load", "TYPE": consumer_type, "INPUT": "link", "LOAD": 1},
+        ],
+    }
+    return yaml_model_factory(
+        configuration=ResourceStream(stream=StringIO(yaml.dump(data)), name="efficiency_model"),
+        resources={
+            "SIM1": MemoryResource(
+                data=[["2020-01-01", "2021-01-01"], efficiency_values],
+                headers=["DATE", "EFF"],
+            ),
+        },
+        nextgen=True,
+    )
+
+
+@pytest.mark.parametrize(("unit_type", "consumer_type"), _EFFICIENCY_UNITS)
+def test_efficiency_from_a_time_series_outside_the_valid_range_is_reported(
+    unit_type, consumer_type, yaml_model_factory
+):
+    model = _efficiency_model(unit_type, consumer_type, [0.9, 0], yaml_model_factory)
+
+    with pytest.raises(ModelValidationException) as exc_info:
+        model.get_energy_network()
+
+    (error,) = exc_info.value.errors()
+    assert error.location.keys == ("ENERGY_NETWORK", "UNITS", 0, "EFFICIENCY")
+    assert error.file_context is not None
+    assert "EFFICIENCY for 'link' must be in (0, 1], got 0.0 in period 2021-01-01" in error.message
+
+
+def test_efficiency_from_a_time_series_within_the_valid_range_is_accepted(yaml_model_factory):
+    model = _efficiency_model("ELECTRICAL_CABLE", "ELECTRICAL_CONSUMER", [0.9, 1], yaml_model_factory)
+
+    topology, _, _, _ = model.get_energy_network()
+
+    assert topology is not None

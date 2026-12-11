@@ -1,6 +1,11 @@
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from libecalc.common.errors.exceptions import EcalcError
+
+if TYPE_CHECKING:
+    from libecalc.common.time_utils import Period
 
 
 class EnergyDomainError(EcalcError):
@@ -33,6 +38,16 @@ class InvalidCapacityTypeError(EnergyDomainError):
 
     def __init__(self, unit_name: str, expected: str, actual: str):
         super().__init__(f"Capacity for '{unit_name}' must be {expected}, got {actual}")
+
+
+class InvalidEfficiencyError(EnergyDomainError):
+    """Raised when a unit's efficiency or loss fraction is outside its valid range."""
+
+    def __init__(self, unit_name: str, quantity: str, value: float, valid_range: str, period: Period | None = None):
+        self.unit_name = unit_name
+        self.value = value
+        in_period = f" in period {period}" if period is not None else ""
+        super().__init__(f"{quantity} for '{unit_name}' must be in {valid_range}, got {value}{in_period}")
 
 
 class InvalidEnergyNetworkError(EnergyDomainError):

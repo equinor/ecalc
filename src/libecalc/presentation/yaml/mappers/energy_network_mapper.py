@@ -16,7 +16,7 @@ from libecalc.energy.dispatch import DispatchStrategy, PriorityDispatch
 from libecalc.energy.energy_network_topology import EnergyNetworkTopology
 from libecalc.energy.energy_types import DieselRate, ElectricalPower, Energy, FuelGasRate, MechanicalPower
 from libecalc.energy.energy_unit import EnergyUnitId
-from libecalc.energy.errors import InvalidEnergyNetworkInputError
+from libecalc.energy.errors import InvalidEfficiencyError, InvalidEnergyNetworkInputError
 from libecalc.energy.models.combustion_engine_fuel_model import (
     CombustionEngineFuelModel,
     DieselEngineFuelModel,
@@ -299,6 +299,14 @@ class EnergyNetworkMapper:
             return None
         return TimeSeriesExpression(expression=expression, expression_evaluator=expression_evaluator)
 
+    @staticmethod
+    def _validate_efficiency(unit_name: str, efficiency: TimeSeriesExpression | None) -> None:
+        if efficiency is None:
+            return
+        for period, value in efficiency.get_masked_items().items():
+            if not 0 < value <= 1:
+                raise InvalidEfficiencyError(unit_name, "EFFICIENCY", value, "(0, 1]", period=period)
+
     def _power_demand(
         self,
         unit_name: str,
@@ -481,6 +489,7 @@ class EnergyNetworkMapper:
             case YamlElectricalMotor():
                 capacity = self._time_series(unit.capacity, expression_evaluator)
                 efficiency = self._time_series(unit.efficiency, expression_evaluator)
+                self._validate_efficiency(unit.name, efficiency)
                 return (
                     TimeSeriesElectricalMotorFactory(
                         name=unit.name, energy_unit_id=energy_unit_id, capacity=capacity, efficiency=efficiency
@@ -491,6 +500,7 @@ class EnergyNetworkMapper:
             case YamlElectricalCable():
                 capacity = self._time_series(unit.capacity, expression_evaluator)
                 # YAML specifies transmission efficiency, but the domain models loss.
+                self._validate_efficiency(unit.name, self._time_series(unit.efficiency, expression_evaluator))
                 loss_expression = f"1 {{-}} ({unit.efficiency})" if unit.efficiency is not None else None
                 loss_fraction = self._time_series(loss_expression, expression_evaluator)
                 return (
