@@ -1,6 +1,7 @@
 import abc
 from collections.abc import Hashable, Mapping, Sequence
 
+from libecalc.common.errors.exceptions import ProgrammingError
 from libecalc.process.fluid_stream.fluid_stream import FluidStream
 from libecalc.process.stream_distribution.stream_distribution import StreamDistribution
 
@@ -11,8 +12,11 @@ class HasValidity(abc.ABC):
 
 
 def _is_every_item_valid[T: Hashable](items: Mapping[T, HasValidity], streams: Mapping[T, FluidStream]) -> bool:
-    if set(streams) != set(items):
-        raise ValueError("A stream distribution must have one stream per item.")
+    unknown_item_ids = set(streams) - set(items)
+    if unknown_item_ids:
+        raise ProgrammingError(
+            f"A stream distribution has streams for unknown items: {sorted(map(str, unknown_item_ids))}."
+        )
     return all(items[item_id].is_valid(stream) for item_id, stream in streams.items())
 
 

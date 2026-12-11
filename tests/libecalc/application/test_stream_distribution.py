@@ -5,6 +5,7 @@ import pytest
 from inline_snapshot import snapshot
 
 from libecalc.common.errors.ecalc_validation_error import EcalcValidationException
+from libecalc.common.errors.exceptions import ProgrammingError
 from libecalc.process.fluid_stream.fluid_stream import FluidStream
 from libecalc.process.stream_distribution.common_stream_distribution import (
     CommonStreamDistribution,
@@ -152,14 +153,41 @@ class TestCommonStreamDistribution:
 
         assert str(exc_info.value) == snapshot("Overflow can not be cyclic")
 
-    def test_common_stream_rejects_rate_fractions_for_other_items(self, stream_factory, fluid_service):
+    def test_common_stream_rejects_rate_fractions_for_unknown_items(self, stream_factory, fluid_service):
         items = [Item(capacity=100), Item(capacity=100)]
-        with pytest.raises(ValueError):
+        with pytest.raises(ProgrammingError):
             CommonStreamDistribution(
                 inlet_stream=stream_factory(standard_rate_m3_per_day=100),
                 items={item.id: item for item in items},
                 rate_fractions={items[0].id: 1.0, uuid4(): 0.0},
                 overflows=[],
+                fluid_service=fluid_service,
+            )
+
+    def test_common_stream_leaves_out_items_without_rate_fraction(self, stream_factory, fluid_service):
+        active_item, inactive_item = Item(capacity=100), Item(capacity=100)
+        stream_distribution = CommonStreamDistribution(
+            inlet_stream=stream_factory(standard_rate_m3_per_day=100),
+            items={active_item.id: active_item, inactive_item.id: inactive_item},
+            rate_fractions={active_item.id: 1.0},
+            overflows=[],
+            fluid_service=fluid_service,
+        )
+
+        assert set(stream_distribution.get_streams()) == {active_item.id}
+        assert stream_distribution.get_active_item_ids() == {active_item.id}
+
+    @pytest.mark.parametrize("from_index, to_index", [(0, 2), (2, 0)])
+    def test_common_stream_rejects_overflow_to_or_from_item_without_rate_fraction(
+        self, stream_factory, fluid_service, from_index, to_index
+    ):
+        items = [Item(capacity=100), Item(capacity=100), Item(capacity=100)]
+        with pytest.raises(EcalcValidationException):
+            CommonStreamDistribution(
+                inlet_stream=stream_factory(standard_rate_m3_per_day=100),
+                items={item.id: item for item in items},
+                rate_fractions=_rate_fractions(items[:2], [0.5, 0.5]),
+                overflows=[Overflow(from_id=items[from_index].id, to_id=items[to_index].id)],
                 fluid_service=fluid_service,
             )
 
@@ -288,11 +316,21 @@ class TestPrioritiesStreamDistribution:
 
         assert stream_distribution.get_streams() == selected_streams
 
-    def test_select_rejects_a_setting_without_a_stream_for_every_item(self, stream_factory):
+    def test_select_accepts_a_setting_without_a_stream_for_every_item(self, stream_factory):
         items = self._items()
         first_item_only = self._setting(list(items)[:1], [50.0], stream_factory)
         last = self._setting(list(items), [50.0, 50.0], stream_factory)
         stream_distribution = PrioritiesStreamDistribution(stream_distributions=[first_item_only, last], items=items)
 
-        with pytest.raises(ValueError):
+        index, _ = stream_distribution.select()
+
+        assert index == 0
+
+    def test_select_rejects_a_setting_with_a_stream_for_an_unknown_item(self, stream_factory):
+        items = self._items()
+        unknown_item = self._setting([uuid4()], [50.0], stream_factory)
+        last = self._setting(list(items), [50.0, 50.0], stream_factory)
+        stream_distribution = PrioritiesStreamDistribution(stream_distributions=[unknown_item, last], items=items)
+
+        with pytest.raises(ProgrammingError):
             stream_distribution.select()
