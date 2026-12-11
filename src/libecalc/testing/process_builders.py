@@ -464,8 +464,9 @@ class YamlCommonStreamDistributionBuilder(Builder[YamlCommonStreamDistribution])
         self,
         rate_fractions: dict[InstanceReference, YamlExpressionType],
         overflow: list[YamlOverflow] | None = None,
+        inactive: list[InstanceReference] | None = None,
     ) -> Self:
-        self.settings = [YamlCommonStreamSetting(rate_fractions=rate_fractions, overflow=overflow)]
+        self.settings = [YamlCommonStreamSetting(rate_fractions=rate_fractions, inactive=inactive, overflow=overflow)]
         return self
 
     def with_test_data(self, target: InstanceReference = "DefaultPipeline") -> Self:

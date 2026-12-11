@@ -182,7 +182,7 @@ class TestCommonStreamDistribution:
         self, stream_factory, fluid_service, from_index, to_index
     ):
         items = [Item(capacity=100), Item(capacity=100), Item(capacity=100)]
-        with pytest.raises(EcalcValidationException):
+        with pytest.raises(ProgrammingError):
             CommonStreamDistribution(
                 inlet_stream=stream_factory(standard_rate_m3_per_day=100),
                 items={item.id: item for item in items},

@@ -19,9 +19,17 @@ class YamlCommonStreamSetting(YamlBase):
         dict[InstanceReference, YamlExpressionType],
         Field(
             title="RATE_FRACTIONS",
-            description="Fraction of the inlet stream rate to each target. Key is the pipeline name in TARGETS.",
+            description="Fraction of the inlet stream rate to each active target. Key is the pipeline name in TARGETS.",
         ),
     ]
+    inactive: Annotated[
+        list[InstanceReference] | None,
+        Field(
+            title="INACTIVE",
+            description="Targets that are off under this setting. They get no stream and are not simulated. "
+            "Each target in TARGETS is either in RATE_FRACTIONS or in INACTIVE.",
+        ),
+    ] = None
     overflow: list[YamlOverflow] | None = None
 
 

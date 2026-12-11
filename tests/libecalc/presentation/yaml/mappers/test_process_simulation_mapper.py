@@ -110,6 +110,28 @@ def test_mapper_returns_one_pipeline_per_target(process_simulation_mapper_factor
     assert {p.get_name() for p in pipelines} == {"train_a", "train_b"}
 
 
+def test_mapper_leaves_inactive_targets_out_of_the_rate_fractions(process_simulation_mapper_factory):
+    builder = (
+        YamlProcessSimulationBuilder()
+        .with_name("multi")
+        .with_pipeline(_simple_pipeline("train_a"))
+        .with_pipeline(_simple_pipeline("train_b"))
+        .with_stream_distribution(
+            YamlCommonStreamDistributionBuilder()
+            .with_test_data()
+            .with_rate_fractions({"train_a": 1.0}, inactive=["train_b"])
+            .validate()
+        )
+    )
+
+    pipelines, simulation = process_simulation_mapper_factory(builder.get_pipeline_references()).map_process_simulation(
+        yaml_process_simulation=builder.validate()
+    )
+
+    train_a_id = next(pipeline.get_id() for pipeline in pipelines if pipeline.get_name() == "train_a")
+    assert set(simulation.stream_distribution.settings[0].rate_fractions) == {train_a_id}
+
+
 # ---------------------------------------------------------------------------
 # Tests: pipeline composition (mapper adds infrastructure units)
 # ---------------------------------------------------------------------------

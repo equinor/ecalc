@@ -37,7 +37,7 @@ class CommonStreamDistribution[T: Hashable](StreamDistribution[T]):
             raise ProgrammingError(f"Rate fractions are given for unknown items: {sorted(map(str, unknown_item_ids))}.")
         for overflow in overflows:
             if overflow.from_id not in rate_fractions or overflow.to_id not in rate_fractions:
-                raise EcalcValidationException(
+                raise ProgrammingError(
                     f"Overflow from {overflow.from_id} to {overflow.to_id} must be between items with a rate fraction."
                 )
         self._items = items
