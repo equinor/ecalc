@@ -1794,16 +1794,6 @@
                 }
             }
         ],
-        "./src/libecalc/infrastructure/file_utils.py": [
-            {
-                "code": "reportAttributeAccessIssue",
-                "range": {
-                    "startColumn": 19,
-                    "endColumn": 25,
-                    "lineCount": 1
-                }
-            }
-        ],
         "./src/libecalc/presentation/exporter/dto/dtos.py": [
             {
                 "code": "reportReturnType",

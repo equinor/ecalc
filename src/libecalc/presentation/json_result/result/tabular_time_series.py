@@ -26,10 +26,7 @@ def with_timesteps(v: Periods, handler, info: SerializationInfo):
         if include_timesteps:
             start_dates = v.start_dates
             type_adapter = TypeAdapter(list[datetime])
-            if info.mode == "json":
-                data["timesteps"] = type_adapter.dump_json(start_dates)
-            else:
-                data["timesteps"] = type_adapter.dump_python(start_dates)
+            data["timesteps"] = type_adapter.dump_python(start_dates, mode="json" if info.mode == "json" else "python")
 
     return data
 
