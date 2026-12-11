@@ -1,0 +1,1 @@
+"use strict";(self.webpackChunkdocumentation=self.webpackChunkdocumentation||[]).push([["7516"],{67615(e){e.exports=JSON.parse('{"tags":[{"label":"release","permalink":"/ecalc/v15.13/docs/tags/release","count":64},{"label":"eCalc","permalink":"/ecalc/v15.13/docs/tags/e-calc","count":64},{"label":"nextgen","permalink":"/ecalc/v15.13/docs/tags/nextgen","count":1}]}')}}]);
