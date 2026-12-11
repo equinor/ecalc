@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any
 
+from libecalc.common.time_utils import Period
 from libecalc.energy.dispatch import DispatchStrategy
 from libecalc.energy.energy_network_topology import EnergyConnection
 from libecalc.energy.energy_types import Energy
@@ -10,7 +11,6 @@ from libecalc.energy.energy_unit import EnergyUnitId
 from libecalc.energy.energy_units import Junction
 from libecalc.presentation.yaml.domain.energy.base import TimeSeriesEnergyUnitFactory
 from libecalc.presentation.yaml.domain.energy.expressions import resolve_energy
-from libecalc.presentation.yaml.domain.time_series_expression import TimeSeriesExpression
 
 
 class TimeSeriesJunctionFactory(TimeSeriesEnergyUnitFactory):
@@ -23,7 +23,7 @@ class TimeSeriesJunctionFactory(TimeSeriesEnergyUnitFactory):
         energy_unit_id: EnergyUnitId | None = None,
         energy_type: type[Energy],
         dispatch_strategy: DispatchStrategy,
-        input_capacities: dict[EnergyUnitId, TimeSeriesExpression] | None = None,
+        input_capacities: dict[EnergyUnitId, Mapping[Period, float]] | None = None,
     ) -> None:
         super().__init__(name=name, energy_unit_id=energy_unit_id)
         self.energy_type = energy_type
@@ -39,12 +39,12 @@ class TimeSeriesJunctionFactory(TimeSeriesEnergyUnitFactory):
             dispatch_strategy=self.dispatch_strategy,
             input_capacities={
                 candidate_id: resolve_energy(
-                    expression,
+                    values,
                     self.energy_type,
                     period=extra.get("period"),
                     description=f"Input capacity from {candidate_id} for '{self.get_name()}'",
                 )
-                for candidate_id, expression in self.input_capacities.items()
+                for candidate_id, values in self.input_capacities.items()
             },
             energy_unit_id=self.get_id(),
         )

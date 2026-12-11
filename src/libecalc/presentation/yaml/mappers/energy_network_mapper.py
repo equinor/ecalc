@@ -4,13 +4,14 @@ from typing import Any, overload
 
 from libecalc.common.errors.ecalc_validation_error import EcalcValidationException
 from libecalc.common.errors.exceptions import EcalcError, InvalidResourceException
+from libecalc.common.time_utils import Period
 from libecalc.common.utils.ecalc_uuid import ecalc_id_generator
 from libecalc.common.variables import ExpressionEvaluator
 from libecalc.domain.resource import Resource
 from libecalc.ecalc_model.equipment.equipment_id import EquipmentId
 from libecalc.ecalc_model.equipment.pump_shaft_equipment import PumpShaftEquipment
 from libecalc.ecalc_model.equipment.shaft_equipment import ShaftEquipment
-from libecalc.ecalc_model.model_event import EnergyUnitEventChangeType, EnergyUnitModelEvent
+from libecalc.ecalc_model.model_event import EnergyUnitEventChangeType, EnergyUnitModelEvent, active_model
 from libecalc.ecalc_model.timeline_event import TimelineEventService
 from libecalc.energy.dispatch import DispatchStrategy, PriorityDispatch
 from libecalc.energy.energy_network_topology import EnergyNetworkTopology
@@ -40,6 +41,7 @@ from libecalc.presentation.yaml.domain.energy import (
     TimeSeriesJunctionFactory,
     TimeSeriesSourceFactory,
 )
+from libecalc.presentation.yaml.domain.energy.capacity_graph import CapacityGraph
 from libecalc.presentation.yaml.domain.energy.compressor import TimeSeriesProcessCompressor
 from libecalc.presentation.yaml.domain.energy.pump import TimeSeriesProcessPump
 from libecalc.presentation.yaml.domain.time_series_expression import TimeSeriesExpression
@@ -140,8 +142,13 @@ class EnergyNetworkMapper:
         resources = resources or {}
         output_types = self._yaml_output_types(yaml_energy_network)
         lhv_lookup = LowerHeatingValueLookup(yaml_energy_network.sources)
-
         node_ids_by_name: dict[str, EnergyUnitId] = {name: EnergyUnitId(ecalc_id_generator()) for name in output_types}
+        periods = expression_evaluator.get_periods().periods
+        genset_models = self._resolve_genset_models(yaml_energy_network, resources, lhv_lookup, node_ids_by_name)
+        genset_model_capacities = self._genset_model_capacities(genset_models, periods)
+        capacity_graph = CapacityGraph(
+            yaml_energy_network.sources, yaml_energy_network.units, expression_evaluator, genset_model_capacities
+        )
 
         mapped_nodes: list[tuple[TimeSeriesEnergyUnit, type[Energy] | None, type[Energy] | None]] = []
         connections: list[tuple[EnergyUnitId, EnergyUnitId]] = []
@@ -192,6 +199,8 @@ class EnergyNetworkMapper:
                     expression_evaluator,
                     output_types,
                     lhv_lookup,
+                    capacity_graph,
+                    genset_models,
                 )
                 mapped_nodes.append((node, input_type, output_type))
                 connections.extend((node_ids_by_name[input_name], node_id) for input_name in get_input_names(unit))
@@ -214,6 +223,38 @@ class EnergyNetworkMapper:
             )
         ]
         return topology, energy_unit_factories, consumers
+
+    def _resolve_genset_models(
+        self,
+        yaml_energy_network: YamlEnergyNetwork,
+        resources: Mapping[str, Resource],
+        lhv_lookup: LowerHeatingValueLookup,
+        node_ids_by_name: Mapping[str, EnergyUnitId],
+    ) -> dict[str, tuple[GeneratorSetFuelModel, list[EnergyUnitModelEvent[GeneratorSetFuelModel]]]]:
+        """Each GENERATOR_SET's fuel model and dated model events (from CHANGES), resolved once and shared by
+        both the capacity graph (`_genset_model_capacities`) and the actual node mapping (`_map_unit`)."""
+        models: dict[str, tuple[GeneratorSetFuelModel, list[EnergyUnitModelEvent[GeneratorSetFuelModel]]]] = {}
+        for unit in get_named_units(yaml_energy_network.units):
+            if not isinstance(unit, YamlGeneratorSet):
+                continue
+            resolved_unit = self._resolve_definitions(unit)
+            map_model = partial(self._map_generator_model, resolved_unit, resources, lhv_lookup)
+            fuel_model = map_model(resolved_unit.model)
+            model_events = self._map_model_events(resolved_unit.changes, node_ids_by_name[unit.name], map_model)
+            models[unit.name] = (fuel_model, model_events)
+        return models
+
+    @staticmethod
+    def _genset_model_capacities(
+        genset_models: Mapping[str, tuple[GeneratorSetFuelModel, list[EnergyUnitModelEvent[GeneratorSetFuelModel]]]],
+        periods: Sequence[Period],
+    ) -> dict[str, dict[Period, float]]:
+        """Each GENERATOR_SET's model-derived maximum power per period (following any CHANGES over time), used
+        as its root capacity in the capacity graph."""
+        return {
+            name: {period: active_model(fuel_model, model_events, at=period.start).max_power for period in periods}
+            for name, (fuel_model, model_events) in genset_models.items()
+        }
 
     def _map_compressor_sampled(
         self,
@@ -433,19 +474,20 @@ class EnergyNetworkMapper:
         expression_evaluator: ExpressionEvaluator,
         output_types: Mapping[str, type[Energy]],
         lhv_lookup: LowerHeatingValueLookup,
+        capacity_graph: CapacityGraph,
+        genset_models: Mapping[str, tuple[GeneratorSetFuelModel, list[EnergyUnitModelEvent[GeneratorSetFuelModel]]]],
     ) -> tuple[TimeSeriesEnergyUnit, type[Energy] | None, type[Energy] | None]:
         match unit:
             case YamlGeneratorSet():
-                unit = self._resolve_definitions(unit)
-                map_model = partial(self._map_generator_model, unit, resources, lhv_lookup)
+                fuel_model, model_events = genset_models[unit.name]
                 input_energy_type = output_types[unit.input]
                 return (
                     TimeSeriesGeneratorSetFactory(
                         name=unit.name,
                         energy_unit_id=energy_unit_id,
-                        fuel_model=map_model(unit.model),
+                        fuel_model=fuel_model,
                         input_energy_type=input_energy_type,
-                        model_events=self._map_model_events(unit.changes, energy_unit_id, map_model),
+                        model_events=model_events,
                     ),
                     input_energy_type,
                     ElectricalPower,
@@ -501,9 +543,7 @@ class EnergyNetworkMapper:
                     ElectricalPower,
                 )
             case YamlElectricalBus():
-                dispatch_strategy, input_capacities = self._map_junction_inputs(
-                    unit, node_ids_by_name, expression_evaluator
-                )
+                dispatch_strategy, input_capacities = self._map_junction_inputs(unit, node_ids_by_name, capacity_graph)
                 return (
                     TimeSeriesJunctionFactory(
                         name=unit.name,
@@ -548,18 +588,16 @@ class EnergyNetworkMapper:
         self,
         junction: YamlJunctionBase,
         node_ids_by_name: Mapping[str, EnergyUnitId],
-        expression_evaluator: ExpressionEvaluator,
-    ) -> tuple[DispatchStrategy, dict[EnergyUnitId, TimeSeriesExpression]]:
+        capacity_graph: CapacityGraph,
+    ) -> tuple[DispatchStrategy, dict[EnergyUnitId, Mapping[Period, float]]]:
         inputs = junction.get_inputs()
-        input_capacities = {
-            node_ids_by_name[junction_input.name]: TimeSeriesExpression(
-                expression=junction_input.capacity, expression_evaluator=expression_evaluator
-            )
-            for junction_input in inputs
-            if junction_input.capacity is not None
-        }
         # The declared order is the priority; the topology stores connections unordered.
         candidate_ids = tuple(node_ids_by_name[junction_input.name] for junction_input in inputs)
+        input_capacities: dict[EnergyUnitId, Mapping[Period, float]] = {
+            node_ids_by_name[name]: capacity
+            for name, capacity in capacity_graph.for_bus_inputs(junction.name).items()
+            if capacity is not None
+        }
         return self._map_dispatch_strategy(junction, candidate_ids), input_capacities
 
     @staticmethod

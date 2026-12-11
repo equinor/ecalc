@@ -338,10 +338,10 @@ class YamlJunctionInput(YamlBase):
         Field(
             title="CAPACITY",
             description=(
-                "Dispatch limit for this input, measured at the junction after any upstream loss. It guides how "
-                "demand is split and does not cap it: demand beyond every limit is placed on the last input, and "
-                "exceeding a limit is not itself a capacity failure. Omit for unlimited, until a deliverability "
-                "rule exists."
+                "Dispatch limit for this input, measured at the junction after any upstream loss. It caps how "
+                "much this input delivers unless it's the last one: demand beyond every limit is placed on the "
+                "last input regardless of its own CAPACITY, and exceeding a limit is not itself a capacity "
+                "failure. Omit for unlimited."
             ),
         ),
     ] = None

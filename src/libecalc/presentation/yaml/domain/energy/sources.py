@@ -30,7 +30,7 @@ class TimeSeriesSourceFactory(TimeSeriesEnergyUnitFactory):
             energy_unit_id=self.get_id(),
             output_energy=demand,
             capacity=resolve_optional_energy(
-                self.capacity,
+                self.capacity.get_masked_items() if self.capacity is not None else None,
                 type(demand),
                 period=extra.get("period"),
                 description=f"Capacity for '{self.get_name()}'",

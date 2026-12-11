@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from typing import ClassVar
 
 from libecalc.energy.converter import Converter
 from libecalc.energy.energy_types import DieselRate, ElectricalPower, Energy, FuelGasRate, MechanicalPower
@@ -117,6 +118,8 @@ class DieselEngine(Converter):
 class ElectricalMotor(Converter):
     """Electrical motor converting electrical power to mechanical power."""
 
+    DEFAULT_EFFICIENCY: ClassVar[float] = 0.95
+
     def __init__(
         self,
         name: str,
@@ -134,7 +137,7 @@ class ElectricalMotor(Converter):
             capacity=capacity,
             energy_unit_id=energy_unit_id,
         )
-        self._efficiency = efficiency if efficiency is not None else 0.95
+        self._efficiency = efficiency if efficiency is not None else self.DEFAULT_EFFICIENCY
 
     @classmethod
     def get_input_energy_type(cls) -> type[ElectricalPower]:

@@ -145,7 +145,7 @@ class TimeSeriesElectricalMotorFactory(TimeSeriesEnergyUnitFactory):
             output_energy=demand,
             input_connection_id=incoming_connection.id,
             capacity=resolve_optional_energy(
-                self.capacity,
+                self.capacity.get_masked_items() if self.capacity is not None else None,
                 ElectricalMotor.get_output_energy_type(),
                 period=extra.get("period"),
                 description=f"Capacity for '{self.get_name()}'",
