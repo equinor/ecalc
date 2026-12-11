@@ -36,7 +36,6 @@ dependencies = [
     "ruamel-yaml~=0.18",
     "Shapely==2.*",
     "networkx~=3.2",
-    "orjson~=3.8",
     "py4j~=0.10",
     "rich>=14,<16",
     "typer==0.*",

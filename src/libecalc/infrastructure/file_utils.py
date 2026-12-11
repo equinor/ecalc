@@ -3,9 +3,8 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import Any
 
-import numpy as np
 import pandas as pd
-from orjson import orjson
+import pydantic_core
 
 from ecalc_cli.emission_intensity import EmissionIntensityResults
 from libecalc.common.datetime.utils import DateTimeFormats
@@ -73,22 +72,22 @@ def to_json(
     data = result.model_dump(exclude_none=True, context={"include_timesteps": True})
     date_format = DateTimeFormats.get_format(date_format_option)
 
-    def default_serializer(x: Any):
-        if isinstance(x, datetime):
-            return x.strftime(date_format)
-        if isinstance(x, np.float64):
-            return float(x)
-
-        raise ValueError(f"Unable to serialize '{type(x)}'")
-
-    # Using orjson to both allow custom date format and convert nan to null.
-    # NaN to null is not supported by json module.
     # Custom date format is not supported by pydantic -> https://github.com/pydantic/pydantic/issues/7143
-    return orjson.dumps(
-        data,
-        default=default_serializer,
-        option=orjson.OPT_PASSTHROUGH_DATETIME | orjson.OPT_INDENT_2 | orjson.OPT_NON_STR_KEYS,
+    return pydantic_core.to_json(
+        _format_datetimes(data, date_format),
+        indent=2,
+        inf_nan_mode="null",
     ).decode()
+
+
+def _format_datetimes(data: Any, date_format: str) -> Any:
+    if isinstance(data, datetime):
+        return data.strftime(date_format)
+    if isinstance(data, dict):
+        return {key: _format_datetimes(value, date_format) for key, value in data.items()}
+    if isinstance(data, list | tuple):
+        return [_format_datetimes(value, date_format) for value in data]
+    return data
 
 
 def get_result_output(
