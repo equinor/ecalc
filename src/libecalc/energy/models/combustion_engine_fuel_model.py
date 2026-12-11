@@ -36,6 +36,10 @@ class TurbineFuelModel:
         return float(self._loads[-1])
 
     @property
+    def min_power(self) -> float:
+        return float(self._loads[0])
+
+    @property
     def loads(self) -> list[float]:
         return self._loads.tolist()
 
@@ -64,6 +68,10 @@ class DieselEngineFuelModel:
     @property
     def max_power(self) -> float:
         return float(self._loads[-1])
+
+    @property
+    def min_power(self) -> float:
+        return float(self._loads[0])
 
     @property
     def loads(self) -> list[float]:

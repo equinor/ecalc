@@ -50,6 +50,13 @@ class InvalidEfficiencyError(EnergyDomainError):
         super().__init__(f"{quantity} for '{unit_name}' must be in {valid_range}, got {value}{in_period}")
 
 
+class InvalidMinimumLoadTypeError(EnergyDomainError):
+    """Raised when a unit's minimum load is of another energy type than the unit delivers."""
+
+    def __init__(self, unit_name: str, expected: str, actual: str):
+        super().__init__(f"Minimum load for '{unit_name}' must be {expected}, got {actual}")
+
+
 class InvalidEnergyNetworkError(EnergyDomainError):
     """Raised when an energy network violates a topology invariant."""
 

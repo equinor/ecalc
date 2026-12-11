@@ -17,6 +17,9 @@ class GeneratorSetFuelModel(Protocol):
     @property
     def max_power(self) -> float: ...
 
+    @property
+    def min_power(self) -> float: ...
+
     def fuel_for_power(self, power: float) -> float: ...
 
 
@@ -31,6 +34,10 @@ class SampledGeneratorSetFuelModel:
     @property
     def max_power(self) -> float:
         return float(self._powers[-1])
+
+    @property
+    def min_power(self) -> float:
+        return float(self._powers[0])
 
     @property
     def powers(self) -> list[float]:
@@ -71,6 +78,10 @@ class EngineDrivenGeneratorSetFuelModel:
     @property
     def max_power(self) -> float:
         return self._engine_fuel_model.max_power * self._generator_efficiency
+
+    @property
+    def min_power(self) -> float:
+        return self._engine_fuel_model.min_power * self._generator_efficiency
 
     def fuel_for_power(self, power: float) -> float:
         assert power >= 0, f"Power must not be negative, got {power}."
