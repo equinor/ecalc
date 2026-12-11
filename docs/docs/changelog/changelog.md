@@ -1,5 +1,14 @@
 # Changelog
 
+## [15.14.0](https://github.com/equinor/ecalc/compare/v15.13.0...v15.14.0) (2026-12-11)
+
+
+### Features
+
+* **libecalc:** add minimum load support to Converter ([#2008](https://github.com/equinor/ecalc/issues/2008)) ([3f548e4](https://github.com/equinor/ecalc/commit/3f548e49ed8ee70e7f0c9d8cec1402a4622eb05d))
+* **libecalc:** add MINIMUM_LOAD dispatch limit to junction inputs ([#2010](https://github.com/equinor/ecalc/issues/2010)) ([e8bd6b9](https://github.com/equinor/ecalc/commit/e8bd6b99f603b9adc621b473470cdc2bd00e5bf6))
+* **libecalc:** backoff/exclusion algorithm for minimum load in PriorityDispatch ([#2009](https://github.com/equinor/ecalc/issues/2009)) ([3492c2d](https://github.com/equinor/ecalc/commit/3492c2d60fe04484d3bc44d3cee753290e08cc11))
+
 ## [15.13.0](https://github.com/equinor/ecalc/compare/v15.12.0...v15.13.0) (2026-12-11)
 
 
