@@ -866,7 +866,7 @@
                     "title": "DISPATCH_STRATEGY"
                 },
                 "INPUT": {
-                    "description": "At least two sources or units feeding into this junction, in dispatch priority order. An entry is either a name, or a NAME with an optional CAPACITY dispatch limit. A single supplier connects directly to its consumers instead.",
+                    "description": "At least two sources or units feeding into this junction, in dispatch priority order. An entry is either a name, or a NAME with an optional CAPACITY and/or MINIMUM_LOAD dispatch limit. A single supplier connects directly to its consumers instead.",
                     "items": {
                         "anyOf": [
                             {
@@ -2068,6 +2068,25 @@
                     "default": null,
                     "description": "Dispatch limit for this input, measured at the junction after any upstream loss. It guides how demand is split and does not cap it: demand beyond every limit is placed on the last input, and exceeding a limit is not itself a capacity failure. Omit for unlimited, until a deliverability rule exists.",
                     "title": "CAPACITY"
+                },
+                "MINIMUM_LOAD": {
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "number"
+                        },
+                        {
+                            "type": "integer"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "default": null,
+                    "description": "Minimum stable dispatch for this input, measured at the junction after any upstream loss. It guides how demand is split away from this input; it is not itself a minimum load failure, which is reported by the supplying unit. Omit if this input has no stability floor.",
+                    "title": "MINIMUM_LOAD"
                 },
                 "NAME": {
                     "description": "Source or unit feeding into this junction.",

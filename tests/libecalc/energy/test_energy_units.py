@@ -163,6 +163,7 @@ class TestJunctions:
             input_connection_ids={FIRST_CANDIDATE: INPUT, SECOND_CANDIDATE: SECOND_INPUT},
             dispatch_strategy=PriorityDispatch(order=(FIRST_CANDIDATE, SECOND_CANDIDATE)),
             input_capacities={FIRST_CANDIDATE: ElectricalPower(4), SECOND_CANDIDATE: ElectricalPower(3)},
+            input_minimums={},
         )
 
         assert bus.get_input_energies() == {INPUT: ElectricalPower(4), SECOND_INPUT: ElectricalPower(6)}

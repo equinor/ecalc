@@ -511,7 +511,7 @@ class EnergyNetworkMapper:
                     ElectricalPower,
                 )
             case YamlElectricalBus():
-                dispatch_strategy, input_capacities = self._map_junction_inputs(
+                dispatch_strategy, input_capacities, input_minimums = self._map_junction_inputs(
                     unit, node_ids_by_name, expression_evaluator
                 )
                 return (
@@ -521,6 +521,7 @@ class EnergyNetworkMapper:
                         energy_type=ElectricalPower,
                         dispatch_strategy=dispatch_strategy,
                         input_capacities=input_capacities,
+                        input_minimums=input_minimums,
                     ),
                     ElectricalPower,
                     ElectricalPower,
@@ -559,7 +560,7 @@ class EnergyNetworkMapper:
         junction: YamlJunctionBase,
         node_ids_by_name: Mapping[str, EnergyUnitId],
         expression_evaluator: ExpressionEvaluator,
-    ) -> tuple[DispatchStrategy, dict[EnergyUnitId, TimeSeriesExpression]]:
+    ) -> tuple[DispatchStrategy, dict[EnergyUnitId, TimeSeriesExpression], dict[EnergyUnitId, TimeSeriesExpression]]:
         inputs = junction.get_inputs()
         input_capacities = {
             node_ids_by_name[junction_input.name]: TimeSeriesExpression(
@@ -568,9 +569,16 @@ class EnergyNetworkMapper:
             for junction_input in inputs
             if junction_input.capacity is not None
         }
+        input_minimums = {
+            node_ids_by_name[junction_input.name]: TimeSeriesExpression(
+                expression=junction_input.minimum_load, expression_evaluator=expression_evaluator
+            )
+            for junction_input in inputs
+            if junction_input.minimum_load is not None
+        }
         # The declared order is the priority; the topology stores connections unordered.
         candidate_ids = tuple(node_ids_by_name[junction_input.name] for junction_input in inputs)
-        return self._map_dispatch_strategy(junction, candidate_ids), input_capacities
+        return self._map_dispatch_strategy(junction, candidate_ids), input_capacities, input_minimums
 
     @staticmethod
     def _map_dispatch_strategy(
