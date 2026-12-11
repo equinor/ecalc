@@ -234,6 +234,11 @@ class PumpSimulation(Entity[PumpSimulationId]):
                             f"{subject} outlet pressure [bara] must be greater than 0 when the pump runs, got {value} "
                             f"in {period} for '{outlet_pressure.get_original_expression()}'."
                         )
+                    if not value >= 0:
+                        raise InvalidEcalcModelException(
+                            f"{subject} outlet pressure [bara] must be 0 or greater, got {value} "
+                            f"in {period} for '{outlet_pressure.get_original_expression()}'."
+                        )
 
     @staticmethod
     def _validate_process_configurations(

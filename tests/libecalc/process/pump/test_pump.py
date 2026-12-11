@@ -170,16 +170,32 @@ def test_shaft_power_is_for_the_operating_rate_and_the_operational_head(
     assert result.shaft_power_mw == pytest.approx(shaft_power_mw)
 
 
-def test_pump_with_no_rate_is_not_running(single_speed_chart):
-    result = Pump(single_speed_chart).evaluate(_inlet_stream(0.0), requested_outlet_pressure_bara=60.0)
+@pytest.mark.parametrize(
+    "requested_outlet_pressure",
+    [
+        pytest.param(0.0, id="no outlet pressure"),
+        pytest.param(5.0, id="below the suction pressure"),
+        pytest.param(60.0, id="above the suction pressure"),
+    ],
+)
+def test_pump_with_no_rate_is_not_running(single_speed_chart, requested_outlet_pressure):
+    result = Pump(single_speed_chart).evaluate(
+        _inlet_stream(0.0), requested_outlet_pressure_bara=requested_outlet_pressure
+    )
 
+    assert not result.is_running
     assert result.is_valid
     assert result.speed_rpm is None
     assert result.efficiency is None
     assert result.specific_shaft_work_joule_per_kg is None
     assert result.shaft_power_mw == 0.0
     assert result.operational_volumetric_rate_m3_per_hour == 0.0
+    assert result.recirculation_rate_m3_per_hour == 0.0
+    assert result.requested_outlet_pressure_bara == requested_outlet_pressure
     assert result.operational_discharge_pressure_bara == SUCTION_PRESSURE
+    assert result.operational_outlet_pressure_bara == SUCTION_PRESSURE
+    assert result.choke_pressure_drop_bara == 0.0
+    assert result.pressure_shortfall_bara == 0.0
 
 
 def test_result_carries_process_unit_id(single_speed_chart):

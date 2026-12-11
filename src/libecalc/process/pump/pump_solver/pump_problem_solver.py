@@ -89,7 +89,7 @@ class PumpProblemSolver:
         # head itself, while the discharge pressure is computed back from it.
         outlet_pressure_above_requested = (
             self._choke_configuration_handler is None
-            and pump_result.speed_rpm is not None
+            and pump_result.is_running
             and pump_result.operational_head_joule_per_kg > pump_result.required_head_joule_per_kg
         )
         return PumpProblemSolution(
