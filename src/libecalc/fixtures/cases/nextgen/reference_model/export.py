@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from pydantic import BaseModel
 
 from libecalc.presentation.yaml.yaml_types.components.yaml_asset import YamlNextgenAsset
 from libecalc.version import __version__
@@ -47,7 +48,11 @@ def _to_number(text: str) -> int | float:
 
 def _simplify(data: Any, key: str | None = None) -> Any:
     if isinstance(data, dict):
-        return {name: _simplify(value, name) for name, value in data.items()}
+        return {
+            name: _simplify(value, name)
+            for name, value in data.items()
+            if not (name == "CHANGES" and value == []) and not (name == "ALIAS" and value is None)
+        }
     if isinstance(data, list):
         return [_simplify(item) for item in data]
     if isinstance(data, str):
@@ -59,10 +64,20 @@ def _simplify(data: Any, key: str | None = None) -> Any:
     return data
 
 
+def item_data(item: BaseModel) -> dict[str, Any]:
+    return _simplify(item.model_dump(mode="json", exclude_unset=True, by_alias=True))
+
+
+def model_data(model: YamlNextgenAsset) -> dict[str, Any]:
+    return item_data(model)
+
+
+def dump_yaml(data: dict[str, Any]) -> str:
+    return yaml.dump(data, Dumper=_ModelDumper, default_flow_style=False, sort_keys=False, width=120)
+
+
 def render_model_yaml(model: YamlNextgenAsset) -> str:
-    data = model.model_dump(mode="json", exclude_unset=True, by_alias=True)
-    body = yaml.dump(_simplify(data), Dumper=_ModelDumper, default_flow_style=False, sort_keys=False, width=120)
-    return GENERATED_HEADER + body
+    return GENERATED_HEADER + dump_yaml(model_data(model))
 
 
 def resource_paths() -> list[Path]:
@@ -71,9 +86,10 @@ def resource_paths() -> list[Path]:
 
 def example_files(model: YamlNextgenAsset | None = None) -> dict[str, str]:
     model = model if model is not None else build_reference_model()
+    model_yaml = render_model_yaml(model)
     return {
-        MODEL_FILE_NAME: render_model_yaml(model),
-        **{path.name: path.read_text() for path in resource_paths()},
+        MODEL_FILE_NAME: model_yaml,
+        **{path.name: path.read_text() for path in resource_paths() if path.name in model_yaml},
     }
 
 
@@ -111,8 +127,10 @@ def _build_archive(files: dict[str, str], export_date: str) -> bytes:
     return buffer.getvalue()
 
 
-def export_example_archive(archive_directory: Path, files: dict[str, str] | None = None) -> Path:
+def export_example_archive(
+    archive_directory: Path, files: dict[str, str] | None = None, archive_name: str = ARCHIVE_FILE_NAME
+) -> Path:
     archive_directory.mkdir(parents=True, exist_ok=True)
-    archive_path = archive_directory / ARCHIVE_FILE_NAME
+    archive_path = archive_directory / archive_name
     archive_path.write_bytes(_build_archive(files or example_files(), date.today().isoformat()))
     return archive_path

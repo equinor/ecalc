@@ -23,7 +23,7 @@ def render_example_page(model: YamlNextgenAsset | None = None, files: dict[str, 
 ---
 title: NextGen minimal pump example
 sidebar_label: Minimal pump example
-sidebar_position: 2
+sidebar_position: 1
 description: A minimal NextGen eCalc model with a pump that fails in one period.
 ---
 
@@ -50,7 +50,7 @@ that period. The other periods are within the pump chart.
 
 ## Download {{/* #download */}}
 
-[Download {ARCHIVE_FILE_NAME}]({ARCHIVE_URL_PREFIX}/{ARCHIVE_FILE_NAME}) with the YAML model, the input file and
+Download [{ARCHIVE_FILE_NAME}]({ARCHIVE_URL_PREFIX}/{ARCHIVE_FILE_NAME}) with the YAML model, the input file and
 `export_info.json`.
 
 ## Full eCalc YAML model {{/* #full-ecalc-yaml-model */}}

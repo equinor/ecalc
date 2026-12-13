@@ -30,7 +30,7 @@ def render_example_page(model: YamlNextgenAsset | None = None, files: dict[str, 
 ---
 title: NextGen example
 sidebar_label: Reference example
-sidebar_position: 1
+sidebar_position: 3
 description: A complete example of a NextGen eCalc model.
 ---
 
@@ -54,34 +54,38 @@ description of every element, and the [NextGen changelog](../../../changelog/nex
 releases. See the [minimal pump example](./minimal-pump-example.mdx) for a minimal model with a pump that fails in
 one period.
 
+The model is built up step by step in the [walkthrough](./walkthrough.mdx), where every step is a runnable model and
+the last step is this one.
+
 The model contains:
 
 - Four export trains with two compressors each, defined in `COMPRESSORS`, placed on a `SHAFTS` entry per train, and run in
   `PROCESS_PIPELINES` with a compressor model from `DEFINITIONS.COMPRESSOR_MODELS`.
-- Three `TIMELINE` events: a tie-in that rebundles the compressors of the first export train, and two equipment
-  upgrades (`export_turbine`'s turbine model, referenced from `DEFINITIONS.PERFORMANCE_CURVES`; `genset_a`'s
-  generator model, given inline).
+- Four `TIMELINE` events, in date order: a tie-in of new wells (2025) that rebundles the compressors of
+  `export_train_1` to upgraded compressor models, a pump rebundle (2026) that gives `injection_pump_1` a more efficient
+  pump model, an export turbine upgrade (2028) that changes the turbine model of `export_turbine_1`, and a generator
+  upgrade (2030) that changes the generator model of `genset_a`, given inline.
 - One `PROCESS_SIMULATIONS` entry that distributes a common inlet stream between the export trains, with constraints for each
   train.
 - Two pumps defined in `PUMPS`, each on its own shaft in `SHAFTS`, run in `PUMP_PIPELINES` with a pump model from
   `DEFINITIONS.PUMP_MODELS`, and one `PUMP_SIMULATIONS` entry that distributes a common liquid inlet stream between the
   pump pipelines.
-- An `ENERGY_NETWORK` with fuel gas, diesel and electrical sources (the electrical source and cable both have a
-  `CAPACITY`), three generator sets (one referencing a shared `DEFINITIONS.PERFORMANCE_CURVES` entry, one with an
-  inline, diesel-scaled curve, and one engine-driven), gas turbines, an electrical bus merging the generator sets and
-  an electrical source (mixing the full `YamlJunctionInput` form with the bare-string shorthand for the uncapped last
-  input), an electrical cable, motors, drive trains for the export trains and for each pump, electrical consumers (one with a flat
-  `LOAD`, one with a `LOAD` curve keyed on a time series variable, one fed directly by the engine-driven generator
-  set), a `FUEL_GAS_CONSUMER` with a `FILE`-backed rate curve, a `DIESEL_CONSUMER` with a flat `RATE`, sampled
-  compressors driven by an electrical motor and by a gas turbine (one using all three lookup variables, the other
-  only `RATE`), and a diesel engine on a mobile rig (with its own inline performance curve) driving a mechanical
-  consumer directly.
-- `MECHANICAL_EFFICIENCIES` on the `export_shaft_1` drive train, for both compressors on its shaft, and on the
-  `export_shaft_2` drive train, for one compressor. The other compressor has efficiency 1.0.
+- An `ENERGY_NETWORK` with fuel gas, diesel and electrical sources, an electrical bus that has all suppliers of
+  electricity (offshore wind with a time series `CAPACITY` and power from shore, each through an `ELECTRICAL_CABLE`,
+  and three generator sets: one with a `POWER_TO_FUEL` curve from `DEFINITIONS.PERFORMANCE_CURVES`, one
+  `GAS_TURBINE_DRIVEN` and one `DIESEL_ENGINE_DRIVEN`), mixing the full `YamlJunctionInput` form with the bare-string
+  shorthand for the uncapped last input (no dispatch limit), gas turbines, motors, drive trains for the export trains
+  and for each pump, electrical consumers (one with a flat `LOAD`, one with a `LOAD` curve keyed on a variable), a
+  `FUEL_GAS_CONSUMER` with a `FILE`-backed rate curve, a `DIESEL_CONSUMER` with a `RATE` expression switched by a
+  condition variable, sampled compressors driven by an electrical motor and by a gas turbine (one using all three
+  lookup variables, the other only `RATE`), and a diesel engine on a mobile rig driving a mechanical consumer
+  directly, with its own curve in `DEFINITIONS.PERFORMANCE_CURVES`.
+- `MECHANICAL_EFFICIENCIES` on the drive trains of `export_shaft_1`, `export_shaft_2` and `export_shaft_4`. Compressors
+  without an entry have efficiency 1.0.
 
 ## Download {{/* #download */}}
 
-[Download {ARCHIVE_FILE_NAME}]({ARCHIVE_URL_PREFIX}/{ARCHIVE_FILE_NAME}) with the YAML
+Download [{ARCHIVE_FILE_NAME}]({ARCHIVE_URL_PREFIX}/{ARCHIVE_FILE_NAME}) with the YAML
 model, the input files and `export_info.json`.
 
 ## Full eCalc YAML model {{/* #full-ecalc-yaml-model */}}
