@@ -1,6 +1,25 @@
 {
   "entries": [
     {
+      "kind": "added",
+      "path": [
+        "PROCESS_SIMULATIONS",
+        "SCENARIOS"
+      ],
+      "description": "An alternative to STREAM_DISTRIBUTION. Each scenario is active in the TIMELINE.PHASES listed in ACTIVE_WHEN, can list INACTIVE process pipelines that are not simulated, and has its own STREAM_DISTRIBUTION for the active ones. Exactly one scenario must be active in each period. Only COMMON_STREAM is supported."
+    },
+    {
+      "kind": "added",
+      "path": [
+        "PROCESS_SIMULATIONS",
+        "STREAM_DISTRIBUTION",
+        "COMMON_STREAM",
+        "SETTINGS",
+        "INACTIVE"
+      ],
+      "description": "Process pipelines that are not used in the setting. They are not simulated, and each target is either INACTIVE or in RATE_FRACTIONS."
+    },
+    {
       "kind": "changed",
       "path": [
         "PROCESS_SIMULATIONS",
