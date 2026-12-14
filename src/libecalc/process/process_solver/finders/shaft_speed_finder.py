@@ -6,6 +6,7 @@ from libecalc.process.process_pipeline.process_error import (
     CompressorStonewallError,
     CompressorSurgeError,
     InsufficientInletPressureError,
+    ProcessUnitThermodynamicCalculationError,
 )
 from libecalc.process.process_solver.boundary import Boundary
 from libecalc.process.process_solver.configuration import SpeedConfiguration
@@ -19,7 +20,6 @@ from libecalc.process.process_solver.solver import (
     TargetPressureUnreachableFailure,
     ThermodynamicCalculationFailure,
 )
-from libecalc.process.thermodynamics.exceptions import CompressorThermodynamicCalculationError
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +47,7 @@ class ShaftSpeedFinder(Finder[SpeedConfiguration]):
         except CompressorSurgeError as e:
             logger.debug(f"No solution found for maximum speed: {max_speed_configuration}")
             return Finding(configuration=max_speed_configuration, failure=CompressorSurgeFailure.from_error(e))
-        except CompressorThermodynamicCalculationError:
+        except ProcessUnitThermodynamicCalculationError as e:
             logger.debug(
                 "EOS failure at max speed %.1f rpm; searching for highest EOS-valid speed.", self._boundary.max
             )
@@ -56,7 +56,8 @@ class ShaftSpeedFinder(Finder[SpeedConfiguration]):
                 return Finding(
                     configuration=max_speed_configuration,
                     failure=ThermodynamicCalculationFailure(
-                        reason=f"EOS failed at all speeds in boundary [{self._boundary.min:.1f}, {self._boundary.max:.1f}] rpm"
+                        reason=f"EOS failed at all speeds in boundary [{self._boundary.min:.1f}, {self._boundary.max:.1f}] rpm: {e}",
+                        process_unit_id=e.process_unit_id,
                     ),
                 )
             return ShaftSpeedFinder(
@@ -135,7 +136,7 @@ class ShaftSpeedFinder(Finder[SpeedConfiguration]):
             func(SpeedConfiguration(speed=speed))
             return True
         except (
-            CompressorThermodynamicCalculationError,
+            ProcessUnitThermodynamicCalculationError,
             CompressorStonewallError,
             CompressorSurgeError,
             InsufficientInletPressureError,
@@ -147,7 +148,7 @@ class ShaftSpeedFinder(Finder[SpeedConfiguration]):
     ) -> tuple[SpeedConfiguration, FluidStream]:
         """Return the lowest speed configuration within flow capacity, and its outlet stream.
 
-        ``CompressorStonewallError``, ``CompressorThermodynamicCalculationError``, and
+        ``CompressorStonewallError``, ``ProcessUnitThermodynamicCalculationError``, and
         ``InsufficientInletPressureError`` at the boundary minimum are recoverable:
         higher speed raises the stonewall limit or enters the valid EOS/pressure range;
         search upward.
@@ -156,7 +157,11 @@ class ShaftSpeedFinder(Finder[SpeedConfiguration]):
         try:
             minimum_result = func(minimum_speed_configuration)
             return minimum_speed_configuration, minimum_result
-        except (CompressorStonewallError, CompressorThermodynamicCalculationError, InsufficientInletPressureError) as e:
+        except (
+            CompressorStonewallError,
+            ProcessUnitThermodynamicCalculationError,
+            InsufficientInletPressureError,
+        ) as e:
             logger.debug(f"No solution found for minimum speed: {self._boundary.min}", exc_info=e)
 
             def bool_speed_func(x: float) -> BisectResult:
@@ -165,7 +170,7 @@ class ShaftSpeedFinder(Finder[SpeedConfiguration]):
                     return BisectResult(higher=False, accepted=True)
                 except (
                     CompressorStonewallError,
-                    CompressorThermodynamicCalculationError,
+                    ProcessUnitThermodynamicCalculationError,
                     InsufficientInletPressureError,
                 ):
                     return BisectResult(higher=True, accepted=False)

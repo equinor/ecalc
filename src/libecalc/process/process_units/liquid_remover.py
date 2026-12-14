@@ -1,8 +1,10 @@
 from typing import Final
 
 from libecalc.process.fluid_stream.constants import ThermodynamicConstants
+from libecalc.process.fluid_stream.exceptions import FluidFlashCalculationError
 from libecalc.process.fluid_stream.fluid_service import FluidService
 from libecalc.process.fluid_stream.fluid_stream import FluidStream
+from libecalc.process.process_pipeline.process_error import ProcessUnitThermodynamicCalculationError
 from libecalc.process.process_pipeline.process_unit import ProcessUnit, ProcessUnitId
 
 
@@ -36,7 +38,12 @@ class LiquidRemover(ProcessUnit):
             f"Degenerate stream with non-positive molar mass ({inlet_molar_mass}) reached LiquidRemover — "
             "this should have been caught at stream construction."
         )
-        gas_phase = self._fluid_service.remove_liquid(inlet_stream.fluid)
+        try:
+            gas_phase = self._fluid_service.remove_liquid(inlet_stream.fluid)
+        except FluidFlashCalculationError as e:
+            raise ProcessUnitThermodynamicCalculationError(
+                process_unit_id=self._id, operation="liquid removal", reason=str(e)
+            ) from e
         if gas_phase.molar_fraction >= ThermodynamicConstants.PURE_VAPOR_THRESHOLD:
             return inlet_stream
 

@@ -12,6 +12,7 @@ from libecalc.domain.process.entities.process_units.legacy_compressor.legacy_com
     OperationalPoint,
 )
 from libecalc.process.chart.chart_area_flag import ChartAreaFlag
+from libecalc.process.fluid_stream.exceptions import FluidFlashCalculationError
 from libecalc.process.fluid_stream.fluid import Fluid
 from libecalc.process.fluid_stream.fluid_model import EoSModel, FluidComposition, FluidModel
 from libecalc.process.fluid_stream.fluid_properties import FluidProperties
@@ -111,21 +112,11 @@ def test_calculate_outlet_pressure_and_stream_rejects_invalid_ph_result():
             temperature_guess_kelvin: float | None = None,
         ) -> FluidProperties:
             self.temperature_guesses.append(temperature_guess_kelvin)
-            return FluidProperties(
-                temperature_kelvin=288.15,
-                pressure_bara=pressure_bara,
-                density=100.0,
-                enthalpy_joule_per_kg=target_enthalpy_joule_per_kg,
-                z=0.6,
-                kappa=float("nan"),
-                vapor_fraction_molar=0.3,
-                molar_mass=0.016,
-                standard_density=0.7,
-            )
+            raise FluidFlashCalculationError("expected finite positive kappa, got nan.")
 
     fluid_service = InvalidPhFlashService()
 
-    with pytest.raises(CompressorOutletCalculationError, match="kappa"):
+    with pytest.raises(FluidFlashCalculationError, match="kappa"):
         calculate_outlet_pressure_and_stream(
             polytropic_efficiency=0.75,
             polytropic_head_joule_per_kg=10_000.0,

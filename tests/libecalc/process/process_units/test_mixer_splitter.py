@@ -1,7 +1,11 @@
 import pytest
 
 from ecalc_neqsim_wrapper.thermo import STANDARD_TEMPERATURE_KELVIN
-from libecalc.process.process_pipeline.process_error import OfftakeExceedsInletError
+from libecalc.process.fluid_stream.exceptions import FluidFlashCalculationError
+from libecalc.process.process_pipeline.process_error import (
+    OfftakeExceedsInletError,
+    ProcessUnitThermodynamicCalculationError,
+)
 from libecalc.process.process_units.mixer import Mixer
 from libecalc.process.process_units.splitter import Splitter
 
@@ -40,6 +44,21 @@ def test_mixer_adds_external_stream_rate(fluid_service, inlet_stream, sidestream
     assert outlet.standard_rate_sm3_per_day == pytest.approx(
         inlet_stream.standard_rate_sm3_per_day + sidestream.standard_rate_sm3_per_day, rel=1e-3
     )
+
+
+def test_mixer_wraps_flash_error(fluid_service, inlet_stream, sidestream, monkeypatch):
+    def failing_flash_ph(*args, **kwargs):
+        raise FluidFlashCalculationError("PH flash did not satisfy target enthalpy")
+
+    monkeypatch.setattr(fluid_service, "flash_ph", failing_flash_ph)
+    mixer = Mixer(fluid_service=fluid_service)
+    mixer.set_stream(sidestream)
+
+    with pytest.raises(ProcessUnitThermodynamicCalculationError) as exc_info:
+        mixer.propagate_stream(inlet_stream)
+
+    assert exc_info.value.process_unit_id == mixer.get_id()
+    assert isinstance(exc_info.value.__cause__, FluidFlashCalculationError)
 
 
 def test_mixer_uses_lowest_pressure(fluid_service, fluid_model_medium):

@@ -15,6 +15,7 @@ from libecalc.process.process_pipeline.process_error import (
     LiquidAtInletError,
     OfftakeExceedsInletError,
     ProcessError,
+    ProcessUnitThermodynamicCalculationError,
 )
 from libecalc.process.process_pipeline.process_pipeline import ProcessPipelineId, ProcessPipelineSectionId
 from libecalc.process.process_pipeline.process_unit import ProcessUnitId
@@ -25,7 +26,6 @@ from libecalc.process.process_solver.configuration import (
     merge_configurations,
 )
 from libecalc.process.process_solver.search_strategies import DidNotConvergeError
-from libecalc.process.thermodynamics.exceptions import CompressorThermodynamicCalculationError
 
 TConfiguration = TypeVar("TConfiguration", covariant=True)
 
@@ -72,6 +72,7 @@ class CompressorSurgeFailure(SolverFailure):
 @dataclass
 class ThermodynamicCalculationFailure(SolverFailure):
     reason: str = ""
+    process_unit_id: ProcessUnitId | None = None
 
 
 @dataclass
@@ -140,8 +141,8 @@ def process_error_to_failure(e: ProcessError) -> SolverFailure:
         )
     if isinstance(e, InsufficientInletPressureError):
         return InsufficientInletPressureFailure.from_error(e)
-    if isinstance(e, CompressorThermodynamicCalculationError):
-        return ThermodynamicCalculationFailure(reason=str(e))
+    if isinstance(e, ProcessUnitThermodynamicCalculationError):
+        return ThermodynamicCalculationFailure(reason=str(e), process_unit_id=e.process_unit_id)
     if isinstance(e, CompressorStonewallError):
         return CompressorStonewallFailure.from_error(e)
     if isinstance(e, CompressorSurgeError):

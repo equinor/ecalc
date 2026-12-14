@@ -1,10 +1,8 @@
 from collections.abc import Mapping
 
-from libecalc.process.process_pipeline.process_error import ProcessError
 
-
-class CompressorThermodynamicCalculationError(ProcessError):
-    """Raised when compressor thermodynamics cannot produce a usable state."""
+class CompressorOutletCalculationError(Exception):
+    """Raised when the compressor outlet pressure calculation does not produce a usable value."""
 
     def __init__(
         self,
@@ -18,13 +16,9 @@ class CompressorThermodynamicCalculationError(ProcessError):
         super().__init__(self._format_message())
 
     def _format_message(self) -> str:
-        message = f"Compressor thermodynamic calculation failed during {self.operation}: {self.reason}"
+        message = f"Compressor outlet calculation failed during {self.operation}: {self.reason}"
         if not self.details:
             return message
 
         formatted_details = ", ".join(f"{name}={value}" for name, value in self.details.items())
         return f"{message} Context: {formatted_details}."
-
-
-class CompressorOutletCalculationError(CompressorThermodynamicCalculationError):
-    """Raised when compressor outlet thermodynamics cannot produce a usable state."""

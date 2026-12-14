@@ -1,6 +1,6 @@
 """Tests that ShaftSpeedFinder handles EOS flash failures by narrowing the speed boundary.
 
-Without the fix, CompressorThermodynamicCalculationError would escape uncaught.
+Without the fix, ProcessUnitThermodynamicCalculationError would escape uncaught.
 """
 
 from unittest.mock import MagicMock
@@ -10,7 +10,10 @@ import pytest
 
 from libecalc.process.chart import ChartCurve
 from libecalc.process.fluid_stream.fluid_model import EoSModel, FluidComposition, FluidModel
-from libecalc.process.process_pipeline.process_error import CompressorStonewallError
+from libecalc.process.process_pipeline.process_error import (
+    CompressorStonewallError,
+    ProcessUnitThermodynamicCalculationError,
+)
 from libecalc.process.process_pipeline.process_unit import ProcessUnitId
 from libecalc.process.process_solver.boundary import Boundary
 from libecalc.process.process_solver.configuration import SpeedConfiguration
@@ -18,7 +21,6 @@ from libecalc.process.process_solver.finders.shaft_speed_finder import ShaftSpee
 from libecalc.process.process_solver.solver import ThermodynamicCalculationFailure
 from libecalc.process.process_units.compressor import Compressor
 from libecalc.process.shaft import VariableSpeedShaft
-from libecalc.process.thermodynamics.exceptions import CompressorThermodynamicCalculationError
 from libecalc.testing.chart_data_factory import ChartDataFactory
 
 
@@ -27,7 +29,9 @@ def _stream(pressure: float):
 
 
 def _eos_error():
-    raise CompressorThermodynamicCalculationError(operation="PH flash", reason="NeqSim failed", details={})
+    raise ProcessUnitThermodynamicCalculationError(
+        process_unit_id=ProcessUnitId(uuid4()), operation="PH flash", reason="NeqSim failed"
+    )
 
 
 @pytest.fixture
@@ -116,7 +120,7 @@ def test_rate_too_high_at_max_still_returns_structured_failure(
 # At 10 bara / 270 K, this chart's polytropic head at speeds above ~7 000 rpm
 # pushes the Campbell outlet-pressure estimate well past 2 000 bara (the PH-flash
 # pressure cap), causing NeqSim's PH flash to diverge with
-# CompressorThermodynamicCalculationError.  Below ~7 000 rpm the flash converges.
+# ProcessUnitThermodynamicCalculationError.  Below ~7 000 rpm the flash converges.
 _HEAVY_FLUID = FluidComposition(
     nitrogen=0.5,
     CO2=1.0,
@@ -156,7 +160,7 @@ def test_eos_failure_at_max_speed_with_real_fluid(fluid_service, search_strategy
 
     Uses a heavy C3+ composition at cold / low-pressure inlet conditions where
     the PH flash diverges above ~10 500 rpm.  Without the fix, find() would
-    propagate CompressorThermodynamicCalculationError; with it the finder bisects
+    propagate ProcessUnitThermodynamicCalculationError; with it the finder bisects
     to the highest valid speed and locates the target pressure successfully.
     """
     fluid_model = FluidModel(composition=_HEAVY_FLUID, eos_model=EoSModel.SRK)
