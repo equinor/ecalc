@@ -18,6 +18,8 @@ from libecalc.ecalc_model.process.process_units import (
 )
 from libecalc.ecalc_model.process_simulation import Constraint
 from libecalc.ecalc_model.timeline_event import TimelineEvent, TimelineEventService, TimelineEventType
+from libecalc.ecalc_model.timeline_phase import TimelinePhaseService
+from libecalc.presentation.yaml.mappers.timeline_phase_mapper import TimelinePhaseMapper
 from libecalc.presentation.yaml.yaml_types.process.yaml_process_pipeline import (
     PipelineEventAction,
     PipelineEventChangeType,
@@ -35,9 +37,11 @@ from libecalc.testing.process_builders import (
     YamlMixerBuilder,
     YamlPressureDropperBuilder,
     YamlProcessPipelineBuilder,
+    YamlProcessScenarioBuilder,
     YamlProcessSimulationBuilder,
     YamlSplitterBuilder,
     YamlTemperatureSetterBuilder,
+    YamlTimelinePhaseBuilder,
 )
 
 PERIOD = Period(start=datetime(2020, 1, 1), end=datetime(2030, 1, 1))
@@ -130,6 +134,90 @@ def test_mapper_leaves_inactive_targets_out_of_the_rate_fractions(process_simula
 
     train_a_id = next(pipeline.get_id() for pipeline in pipelines if pipeline.get_name() == "train_a")
     assert set(simulation.stream_distribution.settings[0].rate_fractions) == {train_a_id}
+
+
+# ---------------------------------------------------------------------------
+# Tests: scenarios
+# ---------------------------------------------------------------------------
+
+SCENARIO_PERIODS = [Period(start=datetime(year, 1, 1), end=datetime(year + 1, 1, 1)) for year in range(2020, 2024)]
+
+
+def _scenario(name: str, active_when: list[str], rate_fractions: dict, inactive: list[str] | None = None):
+    return (
+        YamlProcessScenarioBuilder()
+        .with_name(name)
+        .with_active_when(active_when)
+        .with_inactive(inactive)
+        .with_stream_distribution(
+            YamlCommonStreamDistributionBuilder().with_test_data().with_rate_fractions(rate_fractions).validate()
+        )
+        .validate()
+    )
+
+
+def _map_scenarios(process_simulation_mapper_factory, expression_evaluator_factory, scenarios, phase_when: dict):
+    builder = (
+        YamlProcessSimulationBuilder()
+        .with_name("multi")
+        .with_pipeline(_simple_pipeline("train_a"))
+        .with_pipeline(_simple_pipeline("train_b"))
+        .with_scenarios(scenarios)
+    )
+    timeline_phases = TimelinePhaseMapper().map_phases(
+        {
+            reference: YamlTimelinePhaseBuilder().with_test_data().with_when(when).validate()
+            for reference, when in phase_when.items()
+        }
+    )
+    mapper = process_simulation_mapper_factory(
+        builder.get_pipeline_references(),
+        timeline_phase_service=TimelinePhaseService(timeline_phases),
+        expression_evaluator=expression_evaluator_factory.from_periods(
+            periods=SCENARIO_PERIODS, variables={"SIM;PHASE": [0, 1, 1, 2]}
+        ),
+    )
+    return mapper.map_process_simulation(yaml_process_simulation=builder.validate())
+
+
+def test_mapper_maps_each_scenario_to_the_periods_where_any_of_its_phases_is_active(
+    process_simulation_mapper_factory, expression_evaluator_factory
+):
+    pipelines, simulation = _map_scenarios(
+        process_simulation_mapper_factory,
+        expression_evaluator_factory,
+        scenarios=[
+            _scenario("normal", ["start", "end"], {"train_a": 0.5, "train_b": 0.5}),
+            _scenario("train_b_maintenance", ["maintenance"], {"train_a": 1.0}, inactive=["train_b"]),
+        ],
+        phase_when={"start": "SIM;PHASE == 0", "maintenance": "SIM;PHASE == 1", "end": "SIM;PHASE == 2"},
+    )
+
+    normal, maintenance = simulation.scenarios
+    assert normal.periods == [SCENARIO_PERIODS[0], SCENARIO_PERIODS[3]]
+    assert maintenance.periods == SCENARIO_PERIODS[1:3]
+    train_a_id = next(pipeline.get_id() for pipeline in pipelines if pipeline.get_name() == "train_a")
+    assert set(maintenance.stream_distribution.settings[0].rate_fractions) == {train_a_id}
+
+
+def test_mapper_requires_exactly_one_active_scenario_per_period(
+    process_simulation_mapper_factory, expression_evaluator_factory
+):
+    with pytest.raises(
+        EcalcValidationException,
+        match="Exactly one scenario must be active in each period, check ACTIVE_WHEN: "
+        "normal and maintenance are active at the same time from 2021-01-01 to 2023-01-01; "
+        "no scenario is active from 2023-01-01 to 2024-01-01.",
+    ):
+        _map_scenarios(
+            process_simulation_mapper_factory,
+            expression_evaluator_factory,
+            scenarios=[
+                _scenario("normal", ["normal"], {"train_a": 0.5, "train_b": 0.5}),
+                _scenario("maintenance", ["maintenance"], {"train_a": 1.0}, inactive=["train_b"]),
+            ],
+            phase_when={"normal": "SIM;PHASE < 2", "maintenance": "SIM;PHASE == 1"},
+        )
 
 
 # ---------------------------------------------------------------------------

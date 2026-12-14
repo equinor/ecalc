@@ -3,6 +3,7 @@ from typing import Any, assert_never
 
 from libecalc.common.errors.ecalc_validation_error import EcalcValidationException
 from libecalc.common.errors.exceptions import InvalidResourceException, ProgrammingError
+from libecalc.common.time_utils import Period
 from libecalc.common.units import Unit
 from libecalc.common.variables import ExpressionEvaluator
 from libecalc.domain.regularity import Regularity
@@ -40,6 +41,7 @@ from libecalc.ecalc_model.process_simulation import (
     PressureControlConfig,
     ProcessProblem,
     ProcessProblemSection,
+    ProcessScenario,
     ProcessSimulation,
 )
 from libecalc.ecalc_model.time_series_configuration import (
@@ -51,6 +53,7 @@ from libecalc.ecalc_model.time_series_configuration import (
 from libecalc.ecalc_model.time_series_fluid_model import TimeSeriesFluidModel
 from libecalc.ecalc_model.time_series_stream import TimeSeriesStream
 from libecalc.ecalc_model.timeline_event import TimelineEventService
+from libecalc.ecalc_model.timeline_phase import TimelinePhaseService
 from libecalc.expression.expression import ExpressionType
 from libecalc.presentation.yaml.domain.expression_time_series_flow_rate import ExpressionTimeSeriesFlowRate
 from libecalc.presentation.yaml.domain.time_series_expression import TimeSeriesExpression
@@ -77,6 +80,7 @@ from libecalc.presentation.yaml.yaml_types.process.yaml_process_references impor
     InstanceReference,
 )
 from libecalc.presentation.yaml.yaml_types.process.yaml_process_simulation import (
+    YamlProcessScenario,
     YamlProcessSimulation,
 )
 from libecalc.presentation.yaml.yaml_types.process.yaml_process_units import (
@@ -110,11 +114,13 @@ class ProcessSimulationMapper:
         shafts: Mapping[ShaftReference, ShaftEquipment],
         compressor_equipment_ids: Mapping[CompressorReference, EquipmentId],
         timeline_event_service: TimelineEventService,
+        timeline_phase_service: TimelinePhaseService,
     ):
         self._expression_evaluator = expression_evaluator
         self._references = references
         self._resources = resources
         self._timeline_event_service = timeline_event_service
+        self._timeline_phase_service = timeline_phase_service
         self._shaft_by_compressor_equipment_id: dict[EquipmentId, ShaftEquipment] = {
             compressor_equipment_id: shaft
             for shaft in shafts.values()
@@ -471,7 +477,86 @@ class ProcessSimulationMapper:
                 )
 
         yaml_stream_distribution = yaml_process_simulation.stream_distribution
+        yaml_scenarios = yaml_process_simulation.scenarios
+        if yaml_stream_distribution is not None:
+            scenarios = [
+                ProcessScenario(
+                    name=yaml_process_simulation.name,
+                    periods=self._expression_evaluator.get_periods().periods,
+                    stream_distribution=self._map_stream_distribution(
+                        yaml_stream_distribution,
+                        targets=yaml_process_simulation.targets,
+                        process_pipeline_reference_to_id_map=process_pipeline_reference_to_id_map,
+                    ),
+                )
+            ]
+        elif yaml_scenarios is not None:
+            scenarios = self._map_scenarios(
+                yaml_scenarios,
+                targets=yaml_process_simulation.targets,
+                process_pipeline_reference_to_id_map=process_pipeline_reference_to_id_map,
+            )
+        else:
+            raise ProgrammingError("Process simulation must have either STREAM_DISTRIBUTION or SCENARIOS.")
 
+        return (
+            process_pipelines,
+            ProcessSimulation(
+                name=yaml_process_simulation.name,
+                process_problems=process_problems,
+                scenarios=scenarios,
+                process_periods=self._expression_evaluator.get_periods().periods,
+                process_configurations=predefined_configurations,
+            ),
+        )
+
+    def _map_scenarios(
+        self,
+        yaml_scenarios: list[YamlProcessScenario],
+        targets: list[InstanceReference],
+        process_pipeline_reference_to_id_map: dict[str, ProcessPipelineId],
+    ) -> list[ProcessScenario]:
+        periods = self._expression_evaluator.get_periods().periods
+        is_active_by_scenario = {
+            yaml_scenario.name: self._is_scenario_active(yaml_scenario) for yaml_scenario in yaml_scenarios
+        }
+
+        active_scenarios_per_period = [
+            tuple(name for name, is_active in is_active_by_scenario.items() if is_active[period_index])
+            for period_index in range(len(periods))
+        ]
+        _validate_one_active_scenario_per_period(periods, active_scenarios_per_period)
+
+        return [
+            ProcessScenario(
+                name=yaml_scenario.name,
+                periods=[
+                    period
+                    for period, is_active in zip(periods, is_active_by_scenario[yaml_scenario.name], strict=True)
+                    if is_active
+                ],
+                stream_distribution=self._map_stream_distribution(
+                    yaml_scenario.stream_distribution,
+                    targets=targets,
+                    process_pipeline_reference_to_id_map=process_pipeline_reference_to_id_map,
+                ),
+            )
+            for yaml_scenario in yaml_scenarios
+        ]
+
+    def _is_scenario_active(self, yaml_scenario: YamlProcessScenario) -> list[bool]:
+        is_active_by_phase = [
+            self._timeline_phase_service.is_active(phase_reference, self._expression_evaluator)
+            for phase_reference in yaml_scenario.active_when
+        ]
+        return [any(is_active) for is_active in zip(*is_active_by_phase, strict=True)]
+
+    def _map_stream_distribution(
+        self,
+        yaml_stream_distribution: YamlCommonStreamDistribution | YamlIndividualStreamDistribution,
+        targets: list[InstanceReference],
+        process_pipeline_reference_to_id_map: dict[str, ProcessPipelineId],
+    ) -> CommonStreamDistributionConfig | IndividualStreamDistributionConfig:
         match yaml_stream_distribution:
             case YamlCommonStreamDistribution():
                 settings = []
@@ -482,7 +567,7 @@ class ProcessSimulationMapper:
                             expression_evaluator=self._expression_evaluator,
                             condition=None,
                         )
-                        for target in yaml_process_simulation.targets
+                        for target in targets
                         if target in setting.rate_fractions
                     }
 
@@ -501,30 +586,47 @@ class ProcessSimulationMapper:
                     )
 
                 yaml_stream = self._resolve_stream_reference(yaml_stream_distribution.inlet_stream)
-                inlet_stream = self._map_stream(yaml_stream)
-                stream_distribution = CommonStreamDistributionConfig(
-                    inlet_stream=inlet_stream,
+                return CommonStreamDistributionConfig(
+                    inlet_stream=self._map_stream(yaml_stream),
                     settings=settings,
                 )
             case YamlIndividualStreamDistribution():
                 inlet_streams = []
-                for target in yaml_process_simulation.targets:
+                for target in targets:
                     yaml_stream = self._resolve_stream_reference(yaml_stream_distribution.inlet_streams[target])
-
                     inlet_streams.append(self._map_stream(yaml_stream))
-                stream_distribution = IndividualStreamDistributionConfig(
+                return IndividualStreamDistributionConfig(
                     inlet_streams=inlet_streams,
                 )
             case _:
                 assert_never(yaml_stream_distribution)
 
-        return (
-            process_pipelines,
-            ProcessSimulation(
-                name=yaml_process_simulation.name,
-                process_problems=process_problems,
-                stream_distribution=stream_distribution,
-                process_periods=self._expression_evaluator.get_periods().periods,
-                process_configurations=predefined_configurations,
-            ),
-        )
+
+def _validate_one_active_scenario_per_period(
+    periods: list[Period], active_scenarios_per_period: list[tuple[str, ...]]
+) -> None:
+    problems: list[tuple[tuple[str, ...], Period]] = []
+    for period, active_scenarios in zip(periods, active_scenarios_per_period, strict=True):
+        if len(active_scenarios) == 1:
+            continue
+        previous = problems[-1] if problems else None
+        if previous is not None and previous[0] == active_scenarios and previous[1].end == period.start:
+            problems[-1] = (active_scenarios, Period(start=previous[1].start, end=period.end))
+        else:
+            problems.append((active_scenarios, period))
+
+    if not problems:
+        return
+
+    descriptions = []
+    for active_scenarios, period in problems:
+        period_description = f"{period.start:%Y-%m-%d} to {period.end:%Y-%m-%d}"
+        if active_scenarios:
+            descriptions.append(
+                f"{' and '.join(active_scenarios)} are active at the same time from {period_description}"
+            )
+        else:
+            descriptions.append(f"no scenario is active from {period_description}")
+    raise EcalcValidationException(
+        f"Exactly one scenario must be active in each period, check ACTIVE_WHEN: {'; '.join(descriptions)}."
+    )

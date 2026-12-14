@@ -4,6 +4,7 @@ from uuid import UUID
 
 from libecalc.common.ddd import value_object
 from libecalc.common.ddd.entity import Entity
+from libecalc.common.errors.exceptions import ProgrammingError
 from libecalc.common.time_utils import Period
 from libecalc.common.utils.ecalc_uuid import ecalc_id_generator
 from libecalc.ecalc_model.process.configuration_handlers import TimeSeriesConfigurationHandler
@@ -43,6 +44,22 @@ class CommonStreamDistributionConfig:  # TODO: Rather a strategy that splits a s
 @value_object
 class IndividualStreamDistributionConfig:
     inlet_streams: list[TimeSeriesStream]
+
+
+@value_object
+class ProcessScenario:
+    name: str
+    periods: list[Period]
+    stream_distribution: CommonStreamDistributionConfig | IndividualStreamDistributionConfig
+
+    def get_inlet_streams(self) -> list[TimeSeriesStream]:
+        match self.stream_distribution:
+            case CommonStreamDistributionConfig():
+                return [self.stream_distribution.inlet_stream]
+            case IndividualStreamDistributionConfig():
+                return self.stream_distribution.inlet_streams
+            case _:
+                assert_never(self.stream_distribution)
 
 
 @value_object
@@ -142,7 +159,7 @@ class ProcessSimulation(Entity[ProcessSimulationId]):  # process_model?
     def __init__(
         self,
         name: str,
-        stream_distribution: CommonStreamDistributionConfig | IndividualStreamDistributionConfig,
+        scenarios: list[ProcessScenario],
         process_problems: list[ProcessProblem],
         process_periods: list[Period],
         process_simulation_id: ProcessSimulationId | None = None,
@@ -159,7 +176,7 @@ class ProcessSimulation(Entity[ProcessSimulationId]):  # process_model?
         | None = None,
     ):
         self._name = name
-        self.stream_distribution = stream_distribution
+        self.scenarios = scenarios
         self.process_problems = process_problems
         self.process_periods = process_periods
         self.process_configurations = process_configurations
@@ -183,11 +200,15 @@ class ProcessSimulation(Entity[ProcessSimulationId]):  # process_model?
     def _create_id(cls: type[Self]) -> ProcessSimulationId:
         return ProcessSimulationId(ecalc_id_generator())
 
+    @property
+    def stream_distribution(self) -> CommonStreamDistributionConfig | IndividualStreamDistributionConfig:
+        """The stream distribution of a simulation with one scenario. Kept until the backend uses scenarios."""
+        if len(self.scenarios) != 1:
+            raise ProgrammingError(
+                f"Process simulation '{self._name}' has {len(self.scenarios)} scenarios. "
+                "Use scenarios to get the stream distribution per period."
+            )
+        return self.scenarios[0].stream_distribution
+
     def get_inlet_streams(self) -> list[TimeSeriesStream]:
-        match self.stream_distribution:
-            case CommonStreamDistributionConfig():
-                return [self.stream_distribution.inlet_stream]
-            case IndividualStreamDistributionConfig():
-                return self.stream_distribution.inlet_streams
-            case _:
-                assert_never(self.stream_distribution)
+        return [inlet_stream for scenario in self.scenarios for inlet_stream in scenario.get_inlet_streams()]
