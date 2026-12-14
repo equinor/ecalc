@@ -1594,7 +1594,7 @@
                     "type": "array"
                 },
                 "POWER": {
-                    "description": "Electrical power [MW], strictly increasing. In a FILE, this is the POWER column.",
+                    "description": "Electrical power [MW], strictly increasing. The first point is the minimum load and the last is the capacity. In a FILE, this is the POWER column.",
                     "items": {
                         "type": "number"
                     },
@@ -3492,7 +3492,7 @@
                     "type": "array"
                 },
                 "LOAD": {
-                    "description": "Turbine loads [MW], strictly increasing. In a FILE, this is the LOAD column.",
+                    "description": "Turbine loads [MW], strictly increasing. The first point is the minimum load and the last is the capacity. In a FILE, this is the LOAD column.",
                     "items": {
                         "type": "number"
                     },
