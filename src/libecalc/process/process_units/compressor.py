@@ -5,15 +5,18 @@ from libecalc.common.units import UnitConstants
 from libecalc.process.chart.chart import ChartData
 from libecalc.process.chart.compressor import CompressorChart
 from libecalc.process.fluid_stream.constants import ThermodynamicConstants
+from libecalc.process.fluid_stream.exceptions import FluidFlashCalculationError
 from libecalc.process.fluid_stream.fluid_service import FluidService
 from libecalc.process.fluid_stream.fluid_stream import FluidStream
 from libecalc.process.process_pipeline.process_error import (
     CompressorStonewallError,
     CompressorSurgeError,
     LiquidAtInletError,
+    ProcessUnitThermodynamicCalculationError,
 )
 from libecalc.process.process_pipeline.process_unit import ProcessUnit, ProcessUnitId
 from libecalc.process.process_solver.boundary import Boundary
+from libecalc.process.thermodynamics.exceptions import CompressorOutletCalculationError
 from libecalc.process.thermodynamics.polytropic_outlet_stream import calculate_outlet_pressure_and_stream
 from libecalc.process.tolerances import RECIRCULATION_BOUNDARY_TOLERANCE
 
@@ -62,12 +65,17 @@ class Compressor(ProcessUnit):
 
         operational_point: OperationalPoint = self.get_operational_point(inlet_stream=inlet_stream)
 
-        return calculate_outlet_pressure_and_stream(
-            polytropic_efficiency=operational_point.polytropic_efficiency,
-            polytropic_head_joule_per_kg=operational_point.polytropic_head_joule_per_kg,
-            inlet_stream=inlet_stream,
-            fluid_service=self._fluid_service,
-        )
+        try:
+            return calculate_outlet_pressure_and_stream(
+                polytropic_efficiency=operational_point.polytropic_efficiency,
+                polytropic_head_joule_per_kg=operational_point.polytropic_head_joule_per_kg,
+                inlet_stream=inlet_stream,
+                fluid_service=self._fluid_service,
+            )
+        except (FluidFlashCalculationError, CompressorOutletCalculationError) as e:
+            raise ProcessUnitThermodynamicCalculationError(
+                process_unit_id=self._id, operation="compressor outlet calculation", reason=str(e)
+            ) from e
 
     def get_gas_power_mw(self, inlet_stream: FluidStream) -> float:
         """

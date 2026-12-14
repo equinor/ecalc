@@ -3,9 +3,11 @@ from dataclasses import dataclass
 from libecalc.common.errors.ecalc_validation_error import ProcessCompressorEfficiencyValidationException
 from libecalc.common.errors.exceptions import IllegalStateException
 from libecalc.common.logger import logger
+from libecalc.domain.process.compressor.core.exceptions import LegacyCompressorThermodynamicError
 from libecalc.process.chart.chart import ChartData
 from libecalc.process.chart.chart_area_flag import ChartAreaFlag
 from libecalc.process.chart.compressor import CompressorChart
+from libecalc.process.fluid_stream.exceptions import FluidFlashCalculationError
 from libecalc.process.fluid_stream.fluid_service import FluidService
 from libecalc.process.fluid_stream.fluid_stream import FluidStream
 from libecalc.process.shaft import Shaft
@@ -138,9 +140,11 @@ class LegacyCompressor:
                 inlet_stream=inlet_stream,
                 fluid_service=self._fluid_service,
             )
-        except CompressorOutletCalculationError:
+        except (FluidFlashCalculationError, CompressorOutletCalculationError) as e:
             if self.operational_point.is_valid:
-                raise
+                raise LegacyCompressorThermodynamicError(
+                    operation="compressor outlet calculation", reason=str(e)
+                ) from e
 
             logger.debug(
                 "Skipping compressor outlet flash for invalid chart point. "

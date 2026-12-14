@@ -3,6 +3,7 @@ import numpy as np
 from libecalc.common.errors.exceptions import IllegalStateException
 from libecalc.common.logger import logger
 from libecalc.common.units import UnitConstants
+from libecalc.domain.process.compressor.core.exceptions import LegacyCompressorThermodynamicError
 from libecalc.domain.process.compressor.core.results import (
     CompressorTrainResultSingleTimeStep,
 )
@@ -10,14 +11,13 @@ from libecalc.domain.process.compressor.core.train.base import CompressorTrainMo
 from libecalc.domain.process.compressor.core.train.stage import CompressorTrainStage
 from libecalc.domain.process.compressor.core.train.train_evaluation_input import CompressorTrainEvaluationInput
 from libecalc.process.chart.compressor import CompressorChart
+from libecalc.process.fluid_stream.exceptions import FluidFlashCalculationError
 from libecalc.process.fluid_stream.fluid import Fluid
 from libecalc.process.fluid_stream.fluid_service import FluidService
 from libecalc.process.fluid_stream.fluid_stream import FluidStream
 from libecalc.process.thermodynamics.enthalpy_calculations import (
     calculate_polytropic_head_campbell,
 )
-from libecalc.process.thermodynamics.exceptions import CompressorThermodynamicCalculationError
-from libecalc.process.thermodynamics.polytropic_outlet_stream import flash_ph_for_compressor_calculation
 
 
 class CompressorTrainSimplified(CompressorTrainModel):
@@ -283,23 +283,18 @@ class CompressorTrainSimplified(CompressorTrainModel):
 
             target_enthalpy_joule_per_kg = inlet_stream.enthalpy_joule_per_kg + enthalpy_change_joule_per_kg
             try:
-                props = flash_ph_for_compressor_calculation(
-                    fluid_service=fluid_service,
-                    inlet_stream=inlet_stream,
-                    outlet_pressure_bara=outlet_pressure,
+                props = fluid_service.flash_ph(
+                    fluid_model=inlet_stream.fluid_model,
+                    pressure_bara=outlet_pressure,
                     target_enthalpy_joule_per_kg=target_enthalpy_joule_per_kg,
-                    operation="simplified compressor train maximum-rate PH flash",
-                    details={
-                        "pressure_ratio": pressure_ratio,
-                        "polytropic_head_joule_per_kg": polytropic_head,
-                        "polytropic_efficiency": polytropic_efficiency,
-                        "maximum_head_on_maximum_speed_curve": maximum_head_on_maximum_speed_curve,
-                    },
+                    temperature_guess_kelvin=inlet_stream.temperature_kelvin,
                 )
-            except CompressorThermodynamicCalculationError:
+            except FluidFlashCalculationError as e:
                 is_above_chart_maximum_head = polytropic_head > maximum_head_on_maximum_speed_curve
                 if not is_above_chart_maximum_head:
-                    raise
+                    raise LegacyCompressorThermodynamicError(
+                        operation="simplified compressor train maximum-rate PH flash", reason=str(e)
+                    ) from e
 
                 logger.debug(
                     "Simplified train: outlet PH flash failed while estimating maximum rate above chart maximum head. "

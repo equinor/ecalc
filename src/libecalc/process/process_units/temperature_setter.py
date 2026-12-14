@@ -1,7 +1,9 @@
 from typing import Final
 
+from libecalc.process.fluid_stream.exceptions import FluidFlashCalculationError
 from libecalc.process.fluid_stream.fluid_service import FluidService
 from libecalc.process.fluid_stream.fluid_stream import FluidStream
+from libecalc.process.process_pipeline.process_error import ProcessUnitThermodynamicCalculationError
 from libecalc.process.process_pipeline.process_unit import ProcessUnit, ProcessUnitId
 
 
@@ -45,10 +47,15 @@ class TemperatureSetter(ProcessUnit):
             A new FluidStream at the required temperature.
         """
         if inlet_stream.temperature_kelvin != self.required_temperature_kelvin:
-            new_fluid = self._fluid_service.create_fluid(
-                inlet_stream.fluid_model,
-                inlet_stream.pressure_bara,
-                self.required_temperature_kelvin,
-            )
+            try:
+                new_fluid = self._fluid_service.create_fluid(
+                    inlet_stream.fluid_model,
+                    inlet_stream.pressure_bara,
+                    self.required_temperature_kelvin,
+                )
+            except FluidFlashCalculationError as e:
+                raise ProcessUnitThermodynamicCalculationError(
+                    process_unit_id=self._id, operation="temperature setting", reason=str(e)
+                ) from e
             return inlet_stream.with_new_fluid(new_fluid)
         return inlet_stream

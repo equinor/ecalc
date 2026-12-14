@@ -1,8 +1,10 @@
 from typing import Final
 
+from libecalc.process.fluid_stream.exceptions import FluidFlashCalculationError
 from libecalc.process.fluid_stream.fluid_service import FluidService
 from libecalc.process.fluid_stream.fluid_stream import FluidStream
 from libecalc.process.fluid_stream.stream_mixer import StreamMixer
+from libecalc.process.process_pipeline.process_error import ProcessUnitThermodynamicCalculationError
 from libecalc.process.process_pipeline.process_unit import ProcessUnit, ProcessUnitId
 
 
@@ -33,4 +35,9 @@ class Mixer(ProcessUnit):
             raise ValueError("Mixer has no external stream set; call set_stream() before propagating.")
         if self._external_stream.mass_rate_kg_per_h == 0.0:
             return inlet_stream
-        return self._mixer.mix_streams([inlet_stream, self._external_stream])
+        try:
+            return self._mixer.mix_streams([inlet_stream, self._external_stream])
+        except FluidFlashCalculationError as e:
+            raise ProcessUnitThermodynamicCalculationError(
+                process_unit_id=self._id, operation="stream mixing", reason=str(e)
+            ) from e

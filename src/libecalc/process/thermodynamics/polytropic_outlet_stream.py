@@ -2,60 +2,17 @@ from collections.abc import Callable
 
 from libecalc.common.logger import logger
 from libecalc.common.numeric_methods import DampState, adaptive_pressure_update
-from libecalc.process.fluid_stream.exceptions import FluidFlashCalculationError
 from libecalc.process.fluid_stream.fluid import Fluid
-from libecalc.process.fluid_stream.fluid_properties import FluidProperties
-from libecalc.process.fluid_stream.fluid_property_validation import require_positive_finite, validate_ph_flash_result
+from libecalc.process.fluid_stream.fluid_property_validation import require_positive_finite
 from libecalc.process.fluid_stream.fluid_service import FluidService
 from libecalc.process.fluid_stream.fluid_stream import FluidStream
 from libecalc.process.thermodynamics.enthalpy_calculations import calculate_outlet_pressure_campbell
-from libecalc.process.thermodynamics.exceptions import (
-    CompressorOutletCalculationError,
-    CompressorThermodynamicCalculationError,
-)
+from libecalc.process.thermodynamics.exceptions import CompressorOutletCalculationError
 from libecalc.process.tolerances import PRESSURE_CALCULATION_TOLERANCE
 
 # Impossible pressure sanity cap. Protects the PH flash when the first
 # Campbell estimate is evaluated for an artificial max-speed head in edge cases.
 MAX_FIRST_GUESS_BAR = 2_000.0  # [bara]
-
-
-def flash_ph_for_compressor_calculation(
-    fluid_service: FluidService,
-    inlet_stream: FluidStream,
-    outlet_pressure_bara: float,
-    target_enthalpy_joule_per_kg: float,
-    operation: str,
-    error_class: type[CompressorThermodynamicCalculationError] = CompressorThermodynamicCalculationError,
-    details: dict[str, object | None] | None = None,
-) -> FluidProperties:
-    error_details = {
-        "outlet_pressure_bara": outlet_pressure_bara,
-        "target_enthalpy_joule_per_kg": target_enthalpy_joule_per_kg,
-        "temperature_guess_kelvin": inlet_stream.temperature_kelvin,
-        "inlet_pressure_bara": inlet_stream.pressure_bara,
-        "inlet_temperature_kelvin": inlet_stream.temperature_kelvin,
-        **(details or {}),
-    }
-    try:
-        properties = fluid_service.flash_ph(
-            fluid_model=inlet_stream.fluid_model,
-            pressure_bara=outlet_pressure_bara,
-            target_enthalpy_joule_per_kg=target_enthalpy_joule_per_kg,
-            temperature_guess_kelvin=inlet_stream.temperature_kelvin,
-        )
-    except CompressorThermodynamicCalculationError:
-        raise
-    except FluidFlashCalculationError as error:
-        raise error_class(operation=operation, reason=f"PH flash failed: {error}", details=error_details) from error
-
-    validate_ph_flash_result(
-        properties,
-        target_enthalpy_joule_per_kg=target_enthalpy_joule_per_kg,
-        context="PH flash result validation",
-        error_factory=lambda reason: error_class(operation=operation, reason=reason, details=error_details),
-    )
-    return properties
 
 
 def _outlet_pressure_error_factory(
@@ -89,6 +46,10 @@ def calculate_outlet_pressure_and_stream(
 
     Returns:
         Outlet fluid stream
+
+    Raises:
+        FluidFlashCalculationError: If a flash calculation fails.
+        CompressorOutletCalculationError: If the outlet pressure calculation gives a non-positive or non-finite value.
 
     """
 
@@ -126,17 +87,11 @@ def calculate_outlet_pressure_and_stream(
 
     enthalpy_change = polytropic_head_joule_per_kg / polytropic_efficiency
     target_enthalpy_joule_per_kg = inlet_stream.enthalpy_joule_per_kg + enthalpy_change
-    props = flash_ph_for_compressor_calculation(
-        fluid_service=fluid_service,
-        inlet_stream=inlet_stream,
-        outlet_pressure_bara=float(outlet_pressure_this_stage_bara_based_on_inlet_z_and_kappa),
+    props = fluid_service.flash_ph(
+        fluid_model=inlet_stream.fluid_model,
+        pressure_bara=float(outlet_pressure_this_stage_bara_based_on_inlet_z_and_kappa),
         target_enthalpy_joule_per_kg=target_enthalpy_joule_per_kg,
-        operation="compressor outlet initial PH flash",
-        error_class=CompressorOutletCalculationError,
-        details={
-            "polytropic_efficiency": polytropic_efficiency,
-            "polytropic_head_joule_per_kg": polytropic_head_joule_per_kg,
-        },
+        temperature_guess_kelvin=inlet_stream.temperature_kelvin,
     )
     outlet_fluid = Fluid(fluid_model=inlet_stream.fluid_model, properties=props)
     outlet_stream_compressor_current_iteration = inlet_stream.with_new_fluid(outlet_fluid)
@@ -188,17 +143,11 @@ def calculate_outlet_pressure_and_stream(
             ),
         )
 
-        props = flash_ph_for_compressor_calculation(
-            fluid_service=fluid_service,
-            inlet_stream=inlet_stream,
-            outlet_pressure_bara=outlet_pressure_this_stage_bara,
+        props = fluid_service.flash_ph(
+            fluid_model=inlet_stream.fluid_model,
+            pressure_bara=outlet_pressure_this_stage_bara,
             target_enthalpy_joule_per_kg=target_enthalpy_joule_per_kg,
-            operation=f"compressor outlet PH flash iteration {i}",
-            error_class=CompressorOutletCalculationError,
-            details={
-                "polytropic_efficiency": polytropic_efficiency,
-                "polytropic_head_joule_per_kg": polytropic_head_joule_per_kg,
-            },
+            temperature_guess_kelvin=inlet_stream.temperature_kelvin,
         )
         outlet_fluid = Fluid(fluid_model=inlet_stream.fluid_model, properties=props)
         outlet_stream_compressor_current_iteration = inlet_stream.with_new_fluid(outlet_fluid)
