@@ -1,7 +1,10 @@
+import math
 from enum import StrEnum
 
 from libecalc.energy.energy_types import Energy
 from libecalc.energy.errors import InvalidCapacityTypeError, InvalidMinimumLoadTypeError
+
+ENERGY_RELATIVE_TOLERANCE = 1e-9
 
 
 class EnergyFailureStatus(StrEnum):
@@ -38,13 +41,18 @@ class MinimumLoadFailure(EnergyFailure):
         self.minimum_load = minimum_load
 
 
+def _is_same_energy(first: Energy, second: Energy) -> bool:
+    # Limits derived from efficiencies carry rounding noise, e.g. 1.1 * 0.9 = 0.9900000000000001.
+    return math.isclose(first.value, second.value, rel_tol=ENERGY_RELATIVE_TOLERANCE)
+
+
 def capacity_failures(required_energy: Energy, capacity: Energy | None) -> list[EnergyFailure]:
     """Report a capacity failure when a unit must deliver more than its rating.
 
     Energy is never capped, so exceeding capacity is reported rather than enforced. A unit without a
     capacity is unlimited and never fails. Shared by every unit that carries a capacity.
     """
-    if capacity is not None and required_energy > capacity:
+    if capacity is not None and required_energy > capacity and not _is_same_energy(required_energy, capacity):
         return [
             CapacityFailure(
                 status=EnergyFailureStatus.CAPACITY_EXCEEDED,
@@ -62,7 +70,11 @@ def minimum_load_failures(required_energy: Energy, minimum_load: Energy | None) 
     that isn't delivering anything (off) never fails, and a unit without a minimum load never fails.
     """
     nothing = type(required_energy)(value=0)
-    if minimum_load is not None and nothing < required_energy < minimum_load:
+    if (
+        minimum_load is not None
+        and nothing < required_energy < minimum_load
+        and not _is_same_energy(required_energy, minimum_load)
+    ):
         return [
             MinimumLoadFailure(
                 status=EnergyFailureStatus.BELOW_MINIMUM_LOAD,

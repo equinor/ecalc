@@ -64,6 +64,7 @@ class TimeSeriesGeneratorSetFactory(TimeSeriesEnergyUnitFactory):
             output_energy=demand,
             input_connection_id=incoming_connection.id,
             capacity=ElectricalPower(fuel_model.max_power),
+            minimum_load=ElectricalPower(fuel_model.min_power),
         )
 
 
@@ -91,6 +92,7 @@ class TimeSeriesGasTurbineFactory(TimeSeriesEnergyUnitFactory):
             output_energy=demand,
             input_connection_id=incoming_connection.id,
             capacity=MechanicalPower(fuel_model.max_power),
+            minimum_load=MechanicalPower(fuel_model.min_power),
         )
 
 
@@ -118,6 +120,7 @@ class TimeSeriesDieselEngineFactory(TimeSeriesEnergyUnitFactory):
             output_energy=demand,
             input_connection_id=incoming_connection.id,
             capacity=MechanicalPower(fuel_model.max_power),
+            minimum_load=MechanicalPower(fuel_model.min_power),
         )
 
 

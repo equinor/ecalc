@@ -39,8 +39,12 @@ GENERATOR_ID = EnergyUnitId(UUID(int=10))
 COMBUSTION_ENGINE_ID = EnergyUnitId(UUID(int=20))
 
 
-def linear_fuel_model(*, fuel_per_power: float, max_power: float = 100) -> SampledGeneratorSetFuelModel:
-    return SampledGeneratorSetFuelModel(powers=[0, max_power], fuels=[0, fuel_per_power * max_power])
+def linear_fuel_model(
+    *, fuel_per_power: float, max_power: float = 100, min_power: float = 0
+) -> SampledGeneratorSetFuelModel:
+    return SampledGeneratorSetFuelModel(
+        powers=[min_power, max_power], fuels=[fuel_per_power * min_power, fuel_per_power * max_power]
+    )
 
 
 @pytest.fixture
@@ -179,10 +183,12 @@ class TestCombustionEngineModelEvents:
     """Event validation and ordering are shared with the generator and tested in TestGeneratorModelEvents."""
 
     @staticmethod
-    def _fuel_model(model_class, *, efficiency: float = 0.25, max_power: float = 100):
+    def _fuel_model(model_class, *, efficiency: float = 0.25, max_power: float = 100, min_power: float = 1):
         # A lower heating value of one day in seconds makes fuel equal to power divided by efficiency.
         return model_class(
-            loads=[1, max_power], efficiencies=[efficiency, efficiency], lower_heating_value=SECONDS_PER_DAY
+            loads=[min_power, max_power],
+            efficiencies=[efficiency, efficiency],
+            lower_heating_value=SECONDS_PER_DAY,
         )
 
     @staticmethod
@@ -231,6 +237,23 @@ class TestCombustionEngineModelEvents:
 
         assert engine.get_capacity() == MechanicalPower(10)
         assert engine_upgraded.get_capacity() == MechanicalPower(15)
+
+    def test_minimum_load_is_the_min_power_of_the_active_fuel_model(
+        self, factory_class, model_class, input_energy_type
+    ):
+        factory = factory_class(
+            name="engine",
+            energy_unit_id=COMBUSTION_ENGINE_ID,
+            fuel_model=self._fuel_model(model_class, min_power=2),
+            model_events=[self._upgrade_at(SECOND_PERIOD.start, self._fuel_model(model_class, min_power=3))],
+        )
+        connections = incoming(factory.get_id(), input_energy_type, FIRST_CANDIDATE)
+
+        engine = factory.create(MechanicalPower(5), incoming_connections=connections, period=FIRST_PERIOD)
+        engine_upgraded = factory.create(MechanicalPower(5), incoming_connections=connections, period=SECOND_PERIOD)
+
+        assert engine.get_minimum_load() == MechanicalPower(2)
+        assert engine_upgraded.get_minimum_load() == MechanicalPower(3)
 
 
 class TestGeneratorModelEvents:
@@ -312,6 +335,31 @@ class TestGeneratorModelEvents:
 
         assert generator.get_capacity() == ElectricalPower(10)
         assert generator_upgraded.get_capacity() == ElectricalPower(15)
+
+    def test_minimum_load_is_the_min_power_of_the_active_fuel_model(self):
+        generator_factory = TimeSeriesGeneratorSetFactory(
+            name="generator",
+            energy_unit_id=GENERATOR_ID,
+            fuel_model=linear_fuel_model(fuel_per_power=1.0, min_power=2),
+            input_energy_type=FuelGasRate,
+            model_events=[
+                EnergyUnitModelEvent(
+                    change_target=GENERATOR_ID,
+                    change_type=EnergyUnitEventChangeType.REBUNDLE,
+                    change_time=SECOND_PERIOD.start,
+                    change_to=linear_fuel_model(fuel_per_power=1.0, min_power=3),
+                )
+            ],
+        )
+        connections = incoming(generator_factory.get_id(), FuelGasRate, FIRST_CANDIDATE)
+
+        generator = generator_factory.create(ElectricalPower(5), incoming_connections=connections, period=FIRST_PERIOD)
+        generator_upgraded = generator_factory.create(
+            ElectricalPower(5), incoming_connections=connections, period=SECOND_PERIOD
+        )
+
+        assert generator.get_minimum_load() == ElectricalPower(2)
+        assert generator_upgraded.get_minimum_load() == ElectricalPower(3)
 
     def test_model_events_are_exposed_in_chronological_order(self):
         later_upgrade = self._upgrade_at(THIRD_PERIOD.start, fuel_per_power=0.25)

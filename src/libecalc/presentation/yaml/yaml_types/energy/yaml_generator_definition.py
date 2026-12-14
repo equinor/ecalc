@@ -15,7 +15,8 @@ class YamlGeneratorCurve(YamlBase):
         list[float],
         Field(
             title="POWER",
-            description="Electrical power [MW], strictly increasing. In a FILE, this is the POWER column.",
+            description="Electrical power [MW], strictly increasing. The first point is the minimum load and the last "
+            "is the capacity. In a FILE, this is the POWER column.",
         ),
     ]
     fuel: Annotated[
