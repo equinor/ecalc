@@ -1,9 +1,10 @@
 from __future__ import annotations
 
-from libecalc.energy.energy_failure import EnergyFailure, capacity_failures, check_capacity
+from libecalc.energy.energy_failure import EnergyFailure
 from libecalc.energy.energy_types import Energy
 from libecalc.energy.energy_unit import EnergyUnit
 from libecalc.energy.ids import EnergyConnectionId, EnergyUnitId
+from libecalc.energy.operating_limits import OperatingLimits
 
 
 class Source(EnergyUnit):
@@ -23,20 +24,21 @@ class Source(EnergyUnit):
     ) -> None:
         super().__init__(name, energy_unit_id)
         self._output_energy = output_energy
-        self._capacity = check_capacity(name, capacity, output_energy)
+        self._operating_limits = OperatingLimits.from_energy(capacity=capacity)
 
     def get_output_energy(self) -> Energy:
         return self._output_energy
 
     def get_capacity(self) -> Energy | None:
-        return self._capacity
+        capacity = self._operating_limits.capacity
+        return capacity.energy if capacity is not None else None
 
     def get_input_energies(self) -> dict[EnergyConnectionId, Energy]:
         # Energy enters the network here, so nothing is drawn from a predecessor.
         return {}
 
     def get_failures(self) -> list[EnergyFailure]:
-        return capacity_failures(self._output_energy, self._capacity)
+        return self._operating_limits.failures_for(self._output_energy)
 
     @classmethod
     def get_input_energy_type(cls) -> None:

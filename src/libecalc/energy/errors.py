@@ -33,13 +33,6 @@ class NonFiniteEnergyError(EnergyDomainError):
         super().__init__(f"{energy_type} value must be finite, got {value}")
 
 
-class InvalidCapacityTypeError(EnergyDomainError):
-    """Raised when a unit's capacity is of another energy type than the unit delivers."""
-
-    def __init__(self, unit_name: str, expected: str, actual: str):
-        super().__init__(f"Capacity for '{unit_name}' must be {expected}, got {actual}")
-
-
 class InvalidEfficiencyError(EnergyDomainError):
     """Raised when a unit's efficiency or loss fraction is outside its valid range."""
 
@@ -48,13 +41,6 @@ class InvalidEfficiencyError(EnergyDomainError):
         self.value = value
         in_period = f" in period {period}" if period is not None else ""
         super().__init__(f"{quantity} for '{unit_name}' must be in {valid_range}, got {value}{in_period}")
-
-
-class InvalidMinimumLoadTypeError(EnergyDomainError):
-    """Raised when a unit's minimum load is of another energy type than the unit delivers."""
-
-    def __init__(self, unit_name: str, expected: str, actual: str):
-        super().__init__(f"Minimum load for '{unit_name}' must be {expected}, got {actual}")
 
 
 class InvalidEnergyNetworkError(EnergyDomainError):
