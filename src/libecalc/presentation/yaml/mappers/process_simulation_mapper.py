@@ -609,29 +609,12 @@ class ProcessSimulationMapper:
 def _validate_one_active_scenario_per_period(
     periods: list[Period], active_scenarios_per_period: list[tuple[str, ...]]
 ) -> None:
-    invalid_periods: list[tuple[tuple[str, ...], Period]] = []
     for period, active_scenarios in zip(periods, active_scenarios_per_period, strict=True):
-        if len(active_scenarios) == 1:
-            continue
-        previous = invalid_periods[-1] if invalid_periods else None
-        # Merge with the previous period when the problem continues, so the message shows date ranges.
-        if previous is not None and previous[0] == active_scenarios and previous[1].end == period.start:
-            invalid_periods[-1] = (active_scenarios, Period(start=previous[1].start, end=period.end))
-        else:
-            invalid_periods.append((active_scenarios, period))
-
-    if not invalid_periods:
-        return
-
-    descriptions = []
-    for active_scenarios, period in invalid_periods:
-        period_description = f"{period.start:%Y-%m-%d} to {period.end:%Y-%m-%d}"
-        if active_scenarios:
-            descriptions.append(
-                f"{' and '.join(active_scenarios)} are active at the same time from {period_description}"
+        date_range = f"{period.start.date().isoformat()} to {period.end.date().isoformat()}"
+        if len(active_scenarios) > 1:
+            raise EcalcValidationException(
+                f"Scenarios {' and '.join(active_scenarios)} are active at the same time from {date_range}, "
+                f"check ACTIVE_WHEN."
             )
-        else:
-            descriptions.append(f"no scenario is active from {period_description}")
-    raise EcalcValidationException(
-        f"Exactly one scenario must be active in each period, check ACTIVE_WHEN: {'; '.join(descriptions)}."
-    )
+        if not active_scenarios:
+            raise EcalcValidationException(f"No scenario is active from {date_range}, check ACTIVE_WHEN.")

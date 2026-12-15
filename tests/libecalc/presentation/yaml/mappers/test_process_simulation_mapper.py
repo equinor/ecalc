@@ -1,3 +1,4 @@
+import re
 from datetime import datetime
 
 import pytest
@@ -212,15 +213,22 @@ def test_mapper_maps_a_scenario_with_all_targets_inactive_without_stream_distrib
     assert simulation.get_inlet_streams() == normal.get_inlet_streams()
 
 
+@pytest.mark.parametrize(
+    "maintenance_when, expected_error",
+    [
+        (
+            "SIM;PHASE >= 1",
+            "Scenarios normal and maintenance are active at the same time from 2021-01-01 to 2022-01-01, "
+            "check ACTIVE_WHEN.",
+        ),
+        ("SIM;PHASE == 3", "No scenario is active from 2023-01-01 to 2024-01-01, check ACTIVE_WHEN."),
+    ],
+    ids=["overlap", "gap"],
+)
 def test_mapper_requires_exactly_one_active_scenario_per_period(
-    process_simulation_mapper_factory, expression_evaluator_factory
+    process_simulation_mapper_factory, expression_evaluator_factory, maintenance_when, expected_error
 ):
-    with pytest.raises(
-        EcalcValidationException,
-        match="Exactly one scenario must be active in each period, check ACTIVE_WHEN: "
-        "normal and maintenance are active at the same time from 2021-01-01 to 2023-01-01; "
-        "no scenario is active from 2023-01-01 to 2024-01-01.",
-    ):
+    with pytest.raises(EcalcValidationException, match=re.escape(expected_error)):
         _map_scenarios(
             process_simulation_mapper_factory,
             expression_evaluator_factory,
@@ -228,7 +236,7 @@ def test_mapper_requires_exactly_one_active_scenario_per_period(
                 _scenario("normal", ["normal"], {"train_a": 0.5, "train_b": 0.5}),
                 _scenario("maintenance", ["maintenance"], {"train_a": 1.0}, inactive=["train_b"]),
             ],
-            phase_when={"normal": "SIM;PHASE < 2", "maintenance": "SIM;PHASE == 1"},
+            phase_when={"normal": "SIM;PHASE < 2", "maintenance": maintenance_when},
         )
 
 
