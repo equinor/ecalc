@@ -8,6 +8,7 @@ from libecalc.energy import (
     EnergyFailureStatus,
     FuelGasRate,
     MechanicalPower,
+    MinimumLoadFailure,
     Source,
 )
 from libecalc.energy.dispatch import PriorityDispatch
@@ -186,6 +187,74 @@ class TestEnergyNetworkCapacity:
         assert energy_on(energy_network, topology, grid, second_load) == ElectricalPower(4)
         assert energy_network.get_capacity_failures()[grid.get_id()].status == EnergyFailureStatus.CAPACITY_EXCEEDED
         assert energy_network.get_capacity_failures()[grid.get_id()].required_energy == ElectricalPower(7)
+
+
+class TestEnergyNetworkMinimumLoad:
+    def _build(self, energy_unit_factory_factory, **generator_kwargs):
+        fuel_source = energy_unit_factory_factory(Source, "fuel_source", output_energy_type=FuelGasRate)
+        genset = energy_unit_factory_factory(
+            Generator,
+            "genset",
+            input_energy_type=FuelGasRate,
+            **generator_kwargs,
+        )
+        load = energy_unit_factory_factory(Consumer, "load", input_energy_type=ElectricalPower)
+        topology = create_topology(
+            nodes=[fuel_source, genset, load], connections=[(fuel_source, genset), (genset, load)]
+        )
+        return fuel_source, genset, load, topology
+
+    def test_reports_below_minimum_load_without_raising_energy(
+        self, energy_network_simulation_factory, energy_unit_factory_factory
+    ):
+        fuel_source, genset, load, topology = self._build(energy_unit_factory_factory, minimum_load=ElectricalPower(5))
+        energy_network_simulation = energy_network_simulation_factory(
+            energy_unit_factories=[fuel_source, genset], topology=topology
+        )
+
+        energy_network = energy_network_simulation.run({connection_id(topology, genset, load): ElectricalPower(2)})
+
+        assert energy_on(energy_network, topology, genset, load) == ElectricalPower(2)
+        assert set(energy_network.get_minimum_load_failures()) == {genset.get_id()}
+        failure = energy_network.get_minimum_load_failures()[genset.get_id()]
+        assert isinstance(failure, MinimumLoadFailure)
+        assert failure.status == EnergyFailureStatus.BELOW_MINIMUM_LOAD
+        assert failure.required_energy == ElectricalPower(2)
+        assert failure.minimum_load == ElectricalPower(5)
+
+    def test_minimum_load_equal_to_required_energy_has_no_failure(
+        self, energy_network_simulation_factory, energy_unit_factory_factory
+    ):
+        fuel_source, genset, load, topology = self._build(energy_unit_factory_factory, minimum_load=ElectricalPower(5))
+        energy_network_simulation = energy_network_simulation_factory(
+            energy_unit_factories=[fuel_source, genset], topology=topology
+        )
+
+        energy_network = energy_network_simulation.run({connection_id(topology, genset, load): ElectricalPower(5)})
+
+        assert not energy_network.get_minimum_load_failures()
+
+    def test_being_off_is_not_a_minimum_load_failure(
+        self, energy_network_simulation_factory, energy_unit_factory_factory
+    ):
+        fuel_source, genset, load, topology = self._build(energy_unit_factory_factory, minimum_load=ElectricalPower(5))
+        energy_network_simulation = energy_network_simulation_factory(
+            energy_unit_factories=[fuel_source, genset], topology=topology
+        )
+
+        energy_network = energy_network_simulation.run({connection_id(topology, genset, load): ElectricalPower(0)})
+
+        assert not energy_network.get_minimum_load_failures()
+
+    def test_missing_minimum_load_means_no_floor(self, energy_network_simulation_factory, energy_unit_factory_factory):
+        fuel_source, genset, load, topology = self._build(energy_unit_factory_factory)
+        energy_network_simulation = energy_network_simulation_factory(
+            energy_unit_factories=[fuel_source, genset], topology=topology
+        )
+
+        energy_network = energy_network_simulation.run({connection_id(topology, genset, load): ElectricalPower(1)})
+
+        assert not energy_network.get_minimum_load_failures()
 
 
 class TestJunctionDispatch:

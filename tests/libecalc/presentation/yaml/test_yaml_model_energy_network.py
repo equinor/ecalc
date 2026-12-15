@@ -418,6 +418,40 @@ def test_generator_set_fuel_follows_its_model(turbine_network_data_factory, yaml
     assert fuel == pytest.approx(EXPECTED_GENERATOR_SET_FUEL)
 
 
+def _run_energy_failures(model):
+    topology, factories, consumers, _ = model.get_energy_network()
+    names = {factory.get_id(): factory.get_name() for factory in factories}
+    simulation = EnergyNetworkSimulation(topology=topology, energy_unit_factories=factories)
+    (period,) = consumers[0].demand.expression.get_periods()
+    demands = {}
+    for consumer in consumers:
+        (connection,) = topology.get_incoming_connections(consumer.get_id())
+        demands[connection.id] = consumer.get_demand(period)
+    result = simulation.run(demands, period=period)
+    return (
+        {names[id]: (f.required_energy.value, f.capacity.value) for id, f in result.get_capacity_failures().items()},
+        {
+            names[id]: (f.required_energy.value, f.minimum_load.value)
+            for id, f in result.get_minimum_load_failures().items()
+        },
+    )
+
+
+def test_two_generator_sets_report_both_kinds_of_failure(turbine_network_data_factory, yaml_model_factory):
+    data = _generator_set_model_data(GENERATOR_SET_MODEL, {}, turbine_network_data_factory, load=12)
+    data["ENERGY_NETWORK"]["UNITS"] += [
+        {"NAME": "second_genset", "TYPE": "GENERATOR_SET", "INPUT": "fuel", "MODEL": GENERATOR_SET_MODEL},
+        {"NAME": "second_load", "TYPE": "ELECTRICAL_CONSUMER", "INPUT": "second_genset", "LOAD": 2},
+    ]
+    model = yaml_model_factory(
+        configuration=ResourceStream(stream=StringIO(yaml.dump(data)), name="generator_set_model"),
+        resources={},
+        nextgen=True,
+    )
+
+    assert _run_energy_failures(model) == ({"genset": (12, 10)}, {"second_genset": (2, 5)})
+
+
 def test_generator_set_model_is_resolved_from_definitions(turbine_network_data_factory, yaml_model_factory):
     generator_set_model = GENERATOR_SET_MODEL
     data = _generator_set_model_data(

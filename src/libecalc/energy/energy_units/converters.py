@@ -24,6 +24,7 @@ class Generator(Converter):
         power_to_fuel: Callable[[float], float] = lambda power: power,
         input_energy_type: type[Energy],
         capacity: Energy | None = None,
+        minimum_load: Energy | None = None,
         energy_unit_id: EnergyUnitId | None = None,
     ) -> None:
         super().__init__(
@@ -31,6 +32,7 @@ class Generator(Converter):
             output_energy=output_energy,
             input_connection_id=input_connection_id,
             capacity=capacity,
+            minimum_load=minimum_load,
             energy_unit_id=energy_unit_id,
         )
         self._power_to_fuel = power_to_fuel
@@ -58,6 +60,7 @@ class GasTurbine(Converter):
         input_connection_id: EnergyConnectionId,
         power_to_fuel: Callable[[float], float],
         capacity: Energy | None = None,
+        minimum_load: Energy | None = None,
         energy_unit_id: EnergyUnitId | None = None,
     ) -> None:
         super().__init__(
@@ -65,6 +68,7 @@ class GasTurbine(Converter):
             output_energy=output_energy,
             input_connection_id=input_connection_id,
             capacity=capacity,
+            minimum_load=minimum_load,
             energy_unit_id=energy_unit_id,
         )
         self._power_to_fuel = power_to_fuel
@@ -92,6 +96,7 @@ class DieselEngine(Converter):
         input_connection_id: EnergyConnectionId,
         power_to_fuel: Callable[[float], float],
         capacity: Energy | None = None,
+        minimum_load: Energy | None = None,
         energy_unit_id: EnergyUnitId | None = None,
     ) -> None:
         super().__init__(
@@ -99,6 +104,7 @@ class DieselEngine(Converter):
             output_energy=output_energy,
             input_connection_id=input_connection_id,
             capacity=capacity,
+            minimum_load=minimum_load,
             energy_unit_id=energy_unit_id,
         )
         self._power_to_fuel = power_to_fuel
@@ -126,6 +132,7 @@ class ElectricalMotor(Converter):
         input_connection_id: EnergyConnectionId,
         efficiency: float | None = None,
         capacity: Energy | None = None,
+        minimum_load: Energy | None = None,
         energy_unit_id: EnergyUnitId | None = None,
     ) -> None:
         super().__init__(
@@ -133,6 +140,7 @@ class ElectricalMotor(Converter):
             output_energy=output_energy,
             input_connection_id=input_connection_id,
             capacity=capacity,
+            minimum_load=minimum_load,
             energy_unit_id=energy_unit_id,
         )
         self._efficiency = efficiency if efficiency is not None else 0.95

@@ -23,6 +23,7 @@ class Junction(EnergyUnit):
         input_connection_ids: Mapping[EnergyUnitId, EnergyConnectionId],
         dispatch_strategy: DispatchStrategy,
         input_capacities: Mapping[EnergyUnitId, Energy],
+        input_minimums: Mapping[EnergyUnitId, Energy],
         energy_unit_id: EnergyUnitId | None = None,
     ) -> None:
         super().__init__(name, energy_unit_id)
@@ -31,17 +32,24 @@ class Junction(EnergyUnit):
         self._input_connection_ids = dict(input_connection_ids)
         self._dispatch_strategy = dispatch_strategy
         self._input_capacities = dict(input_capacities)
+        self._input_minimums = dict(input_minimums)
         assert len(self._input_connection_ids) >= 2, "A junction requires at least two inputs"
         assert dispatch_strategy.get_candidate_ids() == self._input_connection_ids.keys()
         assert self._input_capacities.keys() <= self._input_connection_ids.keys()
         assert all(type(capacity) is self._energy_type for capacity in self._input_capacities.values())
+        assert self._input_minimums.keys() <= self._input_connection_ids.keys()
+        assert all(type(minimum) is self._energy_type for minimum in self._input_minimums.values())
 
     def get_output_energy(self) -> Energy:
         return self._output_energy
 
     def get_input_energies(self) -> dict[EnergyConnectionId, Energy]:
         candidates = tuple(
-            Candidate(candidate_id=candidate_id, available=self._input_capacities.get(candidate_id))
+            Candidate(
+                candidate_id=candidate_id,
+                available=self._input_capacities.get(candidate_id),
+                minimum=self._input_minimums.get(candidate_id),
+            )
             for candidate_id in self._input_connection_ids
         )
         allocation = self._dispatch_strategy.allocate(demand=self._output_energy, candidates=candidates)

@@ -1,0 +1,46 @@
+{
+  "entries": [
+    {
+      "kind": "changed",
+      "path": [
+        "PROCESS_SIMULATIONS",
+        "STREAM_DISTRIBUTION",
+        "COMMON_STREAM",
+        "SETTINGS",
+        "RATE_FRACTIONS"
+      ],
+      "description": "A map keyed by process pipeline name instead of a list in the order of TARGETS. There must be one entry per target."
+    },
+    {
+      "kind": "changed",
+      "path": [
+        "PROCESS_SIMULATIONS",
+        "STREAM_DISTRIBUTION",
+        "INDIVIDUAL_STREAMS",
+        "INLET_STREAMS"
+      ],
+      "description": "A map keyed by process pipeline name instead of a list in the order of TARGETS. There must be one entry per target."
+    },
+    {
+      "kind": "changed",
+      "path": [
+        "PUMP_SIMULATIONS",
+        "STREAM_DISTRIBUTION",
+        "COMMON_STREAM",
+        "SETTINGS",
+        "RATE_FRACTIONS"
+      ],
+      "description": "A map keyed by pump pipeline name instead of a list in the order of TARGETS. There must be one entry per target."
+    },
+    {
+      "kind": "changed",
+      "path": [
+        "PUMP_SIMULATIONS",
+        "STREAM_DISTRIBUTION",
+        "INDIVIDUAL_STREAMS",
+        "INLET_STREAMS"
+      ],
+      "description": "A map keyed by pump pipeline name instead of a list in the order of TARGETS. There must be one entry per target."
+    }
+  ]
+}

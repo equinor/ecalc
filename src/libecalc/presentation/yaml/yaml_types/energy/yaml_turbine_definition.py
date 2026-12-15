@@ -15,7 +15,8 @@ class YamlTurbineCurve(YamlBase):
         list[float],
         Field(
             title="LOAD",
-            description="Turbine loads [MW], strictly increasing. In a FILE, this is the LOAD column.",
+            description="Turbine loads [MW], strictly increasing. The first point is the minimum load and the last "
+            "is the capacity. In a FILE, this is the LOAD column.",
         ),
     ]
     efficiency: Annotated[

@@ -84,12 +84,14 @@ class NoOpJunctionFactory(EnergyUnitFactory):
         name: str,
         dispatch_strategy: DispatchStrategy,
         input_capacities: Mapping[EnergyUnitId, Energy] | None = None,
+        input_minimums: Mapping[EnergyUnitId, Energy] | None = None,
     ) -> None:
         self._energy_type = energy_type
         self._id = EnergyUnitId(ecalc_id_generator())
         self._name = name
         self._dispatch_strategy = dispatch_strategy
         self._input_capacities = dict(input_capacities or {})
+        self._input_minimums = dict(input_minimums or {})
 
     def get_id(self) -> EnergyUnitId:
         return self._id
@@ -111,6 +113,7 @@ class NoOpJunctionFactory(EnergyUnitFactory):
             input_connection_ids={connection.source_id: connection.id for connection in incoming_connections},
             dispatch_strategy=self._dispatch_strategy,
             input_capacities=self._input_capacities,
+            input_minimums=self._input_minimums,
             energy_unit_id=self._id,
         )
 
@@ -130,9 +133,14 @@ def junction_factory_factory():
         name: str,
         dispatch_strategy: DispatchStrategy,
         input_capacities: Mapping[EnergyUnitId, Energy] | None = None,
+        input_minimums: Mapping[EnergyUnitId, Energy] | None = None,
     ):
         return NoOpJunctionFactory(
-            energy_type, name, dispatch_strategy=dispatch_strategy, input_capacities=input_capacities
+            energy_type,
+            name,
+            dispatch_strategy=dispatch_strategy,
+            input_capacities=input_capacities,
+            input_minimums=input_minimums,
         )
 
     return build

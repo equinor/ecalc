@@ -24,11 +24,13 @@ class TimeSeriesJunctionFactory(TimeSeriesEnergyUnitFactory):
         energy_type: type[Energy],
         dispatch_strategy: DispatchStrategy,
         input_capacities: dict[EnergyUnitId, TimeSeriesExpression] | None = None,
+        input_minimums: dict[EnergyUnitId, TimeSeriesExpression] | None = None,
     ) -> None:
         super().__init__(name=name, energy_unit_id=energy_unit_id)
         self.energy_type = energy_type
         self.dispatch_strategy = dispatch_strategy
         self.input_capacities = input_capacities or {}
+        self.input_minimums = input_minimums or {}
 
     def create(self, demand: Energy, *, incoming_connections: Sequence[EnergyConnection], **extra: Any) -> Junction:
         return Junction(
@@ -45,6 +47,15 @@ class TimeSeriesJunctionFactory(TimeSeriesEnergyUnitFactory):
                     description=f"Input capacity from {candidate_id} for '{self.get_name()}'",
                 )
                 for candidate_id, expression in self.input_capacities.items()
+            },
+            input_minimums={
+                candidate_id: resolve_energy(
+                    expression,
+                    self.energy_type,
+                    period=extra.get("period"),
+                    description=f"Input minimum load from {candidate_id} for '{self.get_name()}'",
+                )
+                for candidate_id, expression in self.input_minimums.items()
             },
             energy_unit_id=self.get_id(),
         )

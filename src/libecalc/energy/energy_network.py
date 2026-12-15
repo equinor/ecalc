@@ -1,6 +1,7 @@
 from collections.abc import Mapping
 
 from libecalc.energy import CapacityFailure, Energy, EnergyUnit, EnergyUnitId
+from libecalc.energy.energy_failure import MinimumLoadFailure
 from libecalc.energy.energy_network_topology import EnergyConnectionId, EnergyNetworkTopology
 
 
@@ -23,5 +24,13 @@ class EnergyNetwork:
         for energy_unit_id, energy_unit in self._energy_units.items():
             for failure in energy_unit.get_failures():
                 if isinstance(failure, CapacityFailure):
+                    failures[energy_unit_id] = failure
+        return failures
+
+    def get_minimum_load_failures(self) -> dict[EnergyUnitId, MinimumLoadFailure]:
+        failures: dict[EnergyUnitId, MinimumLoadFailure] = {}
+        for energy_unit_id, energy_unit in self._energy_units.items():
+            for failure in energy_unit.get_failures():
+                if isinstance(failure, MinimumLoadFailure):
                     failures[energy_unit_id] = failure
         return failures
