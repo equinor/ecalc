@@ -150,6 +150,9 @@ class Compressor(ProcessUnit):
         """Set the rotational speed used for chart lookup."""
         self._speed = speed
 
+    def reset_speed(self) -> None:
+        self._speed = None
+
     def get_minimum_standard_rate(self, inlet_stream: FluidStream) -> float:
         """Minimum standard volumetric rate [sm³/day] at current speed.
 

@@ -571,17 +571,6 @@ class YamlNextgenAsset(YamlAssetCommon):
         return self
 
     @model_validator(mode="after")
-    def validate_pipeline_on_single_shaft(self):
-        violations = [
-            f"Process pipeline '{pipeline_name}' has compressors on multiple shafts: {', '.join(sorted(shaft_names))}."
-            for pipeline_name, shaft_names in self._shafts_by_pipeline().items()
-            if len(shaft_names) > 1
-        ]
-        if violations:
-            raise ValueError("\n".join([*violations, "Multiple shafts in one process pipeline are not supported yet."]))
-        return self
-
-    @model_validator(mode="after")
     def validate_shaft_used_by_single_pipeline(self):
         pipelines_by_shaft: dict[ShaftReference, set[str]] = defaultdict(set)
         for pipeline_name, shaft_names in self._shafts_by_pipeline().items():

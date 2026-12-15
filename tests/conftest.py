@@ -734,6 +734,7 @@ def process_simulation_mapper_factory(
     def _create(
         references: dict | None = None,
         compressor_equipment_ids: dict | None = None,
+        shafts: dict[str, ShaftEquipment] | None = None,
         timeline_event_service: TimelineEventService | None = None,
         timeline_phase_service: TimelinePhaseService | None = None,
         expression_evaluator: ExpressionEvaluator | None = None,
@@ -744,7 +745,7 @@ def process_simulation_mapper_factory(
             expression_evaluator=expression_evaluator or default_expression_evaluator,
             references=references or {},
             resources={},
-            shafts=_shafts_for_pipelines(references or {}, compressor_equipment_ids),
+            shafts=shafts or _shafts_for_pipelines(references or {}, compressor_equipment_ids),
             compressor_equipment_ids=compressor_equipment_ids,
             timeline_event_service=timeline_event_service or TimelineEventService(timeline_events=[]),
             timeline_phase_service=timeline_phase_service or TimelinePhaseService(timeline_phases=[]),

@@ -16,6 +16,7 @@ from libecalc.process.process_solver.solver import (
     ConvergenceFailure,
     Solution,
     TargetDirection,
+    TargetPressureUnreachableFailure,
     process_error_to_failure,
 )
 
@@ -70,7 +71,7 @@ class MultiPressureSolver(PipelineSolver):
 
     def find_solution(
         self,
-        pressure_targets: list[FloatConstraint],
+        pressure_targets: Sequence[FloatConstraint],
         inlet_stream: FluidStream,
     ) -> Solution[Sequence[Configuration]]:
         if len(pressure_targets) != len(self._pipeline_sections):
@@ -87,7 +88,7 @@ class MultiPressureSolver(PipelineSolver):
 
     def _find_solution(
         self,
-        pressure_targets: list[FloatConstraint],
+        pressure_targets: Sequence[FloatConstraint],
         inlet_stream: FluidStream,
     ) -> Solution[Sequence[Configuration]]:
 
@@ -133,7 +134,10 @@ class MultiPressureSolver(PipelineSolver):
                 )
                 solution = solution.combine(pressure_control_solution)
                 if not solution.success:
-                    return solution
+                    failure = solution.failure
+                    if isinstance(failure, TargetPressureUnreachableFailure) and failure.source_id is None:
+                        failure = failure.with_source_id(pipeline_section.get_id())
+                    return Solution(configuration=solution.configuration, failure=failure)
                 pipeline_section.get_runner().apply_configurations(pressure_control_solution.configuration)
                 outlet = pipeline_section.get_runner().run(inlet_stream=current_inlet)
             elif outlet.pressure_bara < target:
