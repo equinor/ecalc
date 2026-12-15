@@ -2694,15 +2694,22 @@
                     "type": "string"
                 },
                 "STREAM_DISTRIBUTION": {
-                    "$ref": "#/$defs/YamlCommonStreamDistribution",
-                    "description": "How the inlet stream is distributed to the active targets in this scenario.",
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/YamlCommonStreamDistribution"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "default": null,
+                    "description": "How the inlet stream is distributed to the active targets in this scenario. Left out when all TARGETS are INACTIVE.",
                     "title": "STREAM_DISTRIBUTION"
                 }
             },
             "required": [
                 "NAME",
-                "ACTIVE_WHEN",
-                "STREAM_DISTRIBUTION"
+                "ACTIVE_WHEN"
             ],
             "title": "YamlProcessScenario",
             "type": "object"

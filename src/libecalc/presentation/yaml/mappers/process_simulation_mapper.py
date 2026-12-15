@@ -536,7 +536,9 @@ class ProcessSimulationMapper:
                     for period, is_active in zip(periods, is_active_by_scenario[yaml_scenario.name], strict=True)
                     if is_active
                 ],
-                stream_distribution=self._map_stream_distribution(
+                stream_distribution=None
+                if yaml_scenario.stream_distribution is None
+                else self._map_stream_distribution(
                     yaml_scenario.stream_distribution,
                     targets=targets,
                     process_pipeline_reference_to_id_map=process_pipeline_reference_to_id_map,

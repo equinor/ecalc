@@ -103,17 +103,13 @@ def test_individual_streams_requires_an_inlet_stream_for_each_target():
         _simulation_with_targets_a_and_b(stream_distribution).validate()
 
 
-def _scenario(rate_fractions: dict, inactive: list[str] | None = None, name: str = "maintenance"):
-    return (
-        YamlProcessScenarioBuilder()
-        .with_name(name)
-        .with_active_when([name])
-        .with_inactive(inactive)
-        .with_stream_distribution(
+def _scenario(rate_fractions: dict | None, inactive: list[str] | None = None, name: str = "maintenance"):
+    builder = YamlProcessScenarioBuilder().with_name(name).with_active_when([name]).with_inactive(inactive)
+    if rate_fractions is not None:
+        builder.with_stream_distribution(
             YamlCommonStreamDistributionBuilder().with_test_data().with_rate_fractions(rate_fractions).validate()
         )
-        .validate()
-    )
+    return builder.validate()
 
 
 def _simulation_with_scenarios(scenarios) -> YamlProcessSimulationBuilder:
@@ -128,6 +124,14 @@ def _simulation_with_scenarios(scenarios) -> YamlProcessSimulationBuilder:
 
 def test_scenario_stream_distribution_covers_only_the_active_targets():
     scenario = _scenario({"train_a": 1.0}, inactive=["train_b"])
+
+    simulation = _simulation_with_scenarios([scenario]).validate()
+
+    assert simulation.scenarios == [scenario]
+
+
+def test_scenario_with_all_targets_inactive_has_no_stream_distribution():
+    scenario = _scenario(None, inactive=["train_a", "train_b"])
 
     simulation = _simulation_with_scenarios([scenario]).validate()
 
@@ -154,8 +158,23 @@ def test_scenario_stream_distribution_covers_only_the_active_targets():
             [_scenario({"train_a": 1.0}, inactive=["train_b"]), _scenario({"train_a": 0.5, "train_b": 0.5})],
             "Scenario names must be unique: maintenance.",
         ),
+        (
+            [_scenario(None, inactive=["train_b"])],
+            "Scenario 'maintenance': STREAM_DISTRIBUTION is required when a target is active: train_a.",
+        ),
+        (
+            [_scenario({}, inactive=["train_a", "train_b"])],
+            "Scenario 'maintenance': all TARGETS are INACTIVE, so STREAM_DISTRIBUTION must be left out.",
+        ),
     ],
-    ids=["inactive-not-in-targets", "inactive-in-stream-distribution", "missing-target", "duplicate-names"],
+    ids=[
+        "inactive-not-in-targets",
+        "inactive-in-stream-distribution",
+        "missing-target",
+        "duplicate-names",
+        "missing-stream-distribution",
+        "stream-distribution-with-all-targets-inactive",
+    ],
 )
 def test_process_simulation_rejects_invalid_scenarios(scenarios, message):
     with pytest.raises(ValidationError, match=re.escape(message)):

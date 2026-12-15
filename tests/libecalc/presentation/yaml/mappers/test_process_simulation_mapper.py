@@ -143,17 +143,13 @@ def test_mapper_leaves_inactive_targets_out_of_the_rate_fractions(process_simula
 SCENARIO_PERIODS = [Period(start=datetime(year, 1, 1), end=datetime(year + 1, 1, 1)) for year in range(2020, 2024)]
 
 
-def _scenario(name: str, active_when: list[str], rate_fractions: dict, inactive: list[str] | None = None):
-    return (
-        YamlProcessScenarioBuilder()
-        .with_name(name)
-        .with_active_when(active_when)
-        .with_inactive(inactive)
-        .with_stream_distribution(
+def _scenario(name: str, active_when: list[str], rate_fractions: dict | None, inactive: list[str] | None = None):
+    builder = YamlProcessScenarioBuilder().with_name(name).with_active_when(active_when).with_inactive(inactive)
+    if rate_fractions is not None:
+        builder.with_stream_distribution(
             YamlCommonStreamDistributionBuilder().with_test_data().with_rate_fractions(rate_fractions).validate()
         )
-        .validate()
-    )
+    return builder.validate()
 
 
 def _map_scenarios(process_simulation_mapper_factory, expression_evaluator_factory, scenarios, phase_when: dict):
@@ -196,6 +192,24 @@ def test_mapper_maps_each_scenario_to_the_periods_where_any_of_its_phases_is_act
     normal, maintenance = simulation.scenarios
     assert normal.periods == [SCENARIO_PERIODS[0], SCENARIO_PERIODS[3]]
     assert maintenance.periods == SCENARIO_PERIODS[1:3]
+
+
+def test_mapper_maps_a_scenario_with_all_targets_inactive_without_stream_distribution(
+    process_simulation_mapper_factory, expression_evaluator_factory
+):
+    _, simulation = _map_scenarios(
+        process_simulation_mapper_factory,
+        expression_evaluator_factory,
+        scenarios=[
+            _scenario("normal", ["normal"], {"train_a": 0.5, "train_b": 0.5}),
+            _scenario("shutdown", ["shutdown"], None, inactive=["train_a", "train_b"]),
+        ],
+        phase_when={"normal": "SIM;PHASE < 2", "shutdown": "SIM;PHASE == 2"},
+    )
+
+    normal, shutdown = simulation.scenarios
+    assert shutdown.stream_distribution is None
+    assert simulation.get_inlet_streams() == normal.get_inlet_streams()
 
 
 def test_mapper_requires_exactly_one_active_scenario_per_period(

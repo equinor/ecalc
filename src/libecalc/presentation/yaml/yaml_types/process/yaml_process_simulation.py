@@ -76,12 +76,13 @@ class YamlProcessScenario(YamlBase):
         ),
     ] = None
     stream_distribution: Annotated[
-        YamlCommonStreamDistribution,
+        YamlCommonStreamDistribution | None,
         Field(
             title="STREAM_DISTRIBUTION",
-            description="How the inlet stream is distributed to the active targets in this scenario.",
+            description="How the inlet stream is distributed to the active targets in this scenario. Left out when "
+            "all TARGETS are INACTIVE.",
         ),
-    ]
+    ] = None
 
 
 class YamlProcessSimulation(YamlBase):
@@ -143,9 +144,24 @@ def _validate_scenario(scenario: YamlProcessScenario, targets: list[InstanceRefe
     if unknown:
         raise ValueError(f"Scenario '{scenario.name}': INACTIVE {', '.join(unknown)} not in TARGETS.")
 
+    # A stream distribution is needed exactly when some target is active.
+    active_targets = [target for target in targets if target not in inactive]
+    stream_distribution = scenario.stream_distribution
+    if stream_distribution is None:
+        if active_targets:
+            raise ValueError(
+                f"Scenario '{scenario.name}': STREAM_DISTRIBUTION is required when a target is active: "
+                f"{', '.join(active_targets)}."
+            )
+        return
+    if not active_targets:
+        raise ValueError(
+            f"Scenario '{scenario.name}': all TARGETS are INACTIVE, so STREAM_DISTRIBUTION must be left out."
+        )
+
     # A target that is off in the whole scenario can not be used anywhere in its stream distribution.
     referenced: set[InstanceReference] = set()
-    for setting in scenario.stream_distribution.settings:
+    for setting in stream_distribution.settings:
         referenced.update(setting.rate_fractions, setting.inactive or [])
         for overflow in setting.overflow or []:
             referenced.update((overflow.from_reference, overflow.to_reference))
@@ -158,8 +174,8 @@ def _validate_scenario(scenario: YamlProcessScenario, targets: list[InstanceRefe
 
     # The stream distribution must cover the active targets, as for a simulation without scenarios.
     _validate_stream_distribution(
-        scenario.stream_distribution,
-        targets=[target for target in targets if target not in inactive],
+        stream_distribution,
+        targets=active_targets,
         context=f"Scenario '{scenario.name}': ",
     )
 

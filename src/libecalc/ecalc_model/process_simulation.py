@@ -50,7 +50,7 @@ class IndividualStreamDistributionConfig:
 class ProcessScenario:
     name: str
     periods: list[Period]
-    stream_distribution: CommonStreamDistributionConfig | IndividualStreamDistributionConfig
+    stream_distribution: CommonStreamDistributionConfig | IndividualStreamDistributionConfig | None
 
     def get_inlet_streams(self) -> list[TimeSeriesStream]:
         match self.stream_distribution:
@@ -58,6 +58,8 @@ class ProcessScenario:
                 return [self.stream_distribution.inlet_stream]
             case IndividualStreamDistributionConfig():
                 return self.stream_distribution.inlet_streams
+            case None:
+                return []
             case _:
                 assert_never(self.stream_distribution)
 
@@ -208,7 +210,12 @@ class ProcessSimulation(Entity[ProcessSimulationId]):  # process_model?
                 f"Process simulation '{self._name}' has {len(self.scenarios)} scenarios. "
                 "Use scenarios to get the stream distribution per period."
             )
-        return self.scenarios[0].stream_distribution
+        stream_distribution = self.scenarios[0].stream_distribution
+        if stream_distribution is None:
+            raise ProgrammingError(
+                f"Process simulation '{self._name}' has no stream distribution, all targets are inactive."
+            )
+        return stream_distribution
 
     def get_inlet_streams(self) -> list[TimeSeriesStream]:
         return [inlet_stream for scenario in self.scenarios for inlet_stream in scenario.get_inlet_streams()]
