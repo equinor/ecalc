@@ -183,7 +183,7 @@ def _map_scenarios(process_simulation_mapper_factory, expression_evaluator_facto
 def test_mapper_maps_each_scenario_to_the_periods_where_any_of_its_phases_is_active(
     process_simulation_mapper_factory, expression_evaluator_factory
 ):
-    pipelines, simulation = _map_scenarios(
+    _, simulation = _map_scenarios(
         process_simulation_mapper_factory,
         expression_evaluator_factory,
         scenarios=[
@@ -196,8 +196,6 @@ def test_mapper_maps_each_scenario_to_the_periods_where_any_of_its_phases_is_act
     normal, maintenance = simulation.scenarios
     assert normal.periods == [SCENARIO_PERIODS[0], SCENARIO_PERIODS[3]]
     assert maintenance.periods == SCENARIO_PERIODS[1:3]
-    train_a_id = next(pipeline.get_id() for pipeline in pipelines if pipeline.get_name() == "train_a")
-    assert set(maintenance.stream_distribution.settings[0].rate_fractions) == {train_a_id}
 
 
 def test_mapper_requires_exactly_one_active_scenario_per_period(

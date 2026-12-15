@@ -133,7 +133,7 @@ def test_timeline_phase_without_reference_fails(yaml_model_factory, when):
         model.validate_for_run()
 
 
-def test_scenarios_are_active_in_the_periods_where_their_phases_are_active(yaml_model_factory):
+def test_scenario_phases_are_evaluated_with_the_model_variables(yaml_model_factory):
     maintenance = YamlProcessScenarioBuilder().with_test_data("train_1").with_name("maintenance")
     production = YamlProcessScenarioBuilder().with_test_data("train_1").with_name("production")
     model = yaml_model_factory(

@@ -155,13 +155,16 @@ def test_scenario_stream_distribution_covers_only_the_active_targets():
             "Scenario names must be unique: maintenance.",
         ),
     ],
+    ids=["inactive-not-in-targets", "inactive-in-stream-distribution", "missing-target", "duplicate-names"],
 )
-def test_scenarios_are_validated_against_targets(scenarios, message):
+def test_process_simulation_rejects_invalid_scenarios(scenarios, message):
     with pytest.raises(ValidationError, match=re.escape(message)):
         _simulation_with_scenarios(scenarios).validate()
 
 
-@pytest.mark.parametrize("with_stream_distribution, with_scenarios", [(True, True), (False, False)])
+@pytest.mark.parametrize(
+    "with_stream_distribution, with_scenarios", [(True, True), (False, False)], ids=["both", "neither"]
+)
 def test_process_simulation_requires_either_stream_distribution_or_scenarios(with_stream_distribution, with_scenarios):
     builder = YamlProcessSimulationBuilder().with_name("simulation").with_target("train_a")
     if with_stream_distribution:
