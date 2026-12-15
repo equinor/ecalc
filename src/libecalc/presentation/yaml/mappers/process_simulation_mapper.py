@@ -609,22 +609,22 @@ class ProcessSimulationMapper:
 def _validate_one_active_scenario_per_period(
     periods: list[Period], active_scenarios_per_period: list[tuple[str, ...]]
 ) -> None:
-    problems: list[tuple[tuple[str, ...], Period]] = []
+    invalid_periods: list[tuple[tuple[str, ...], Period]] = []
     for period, active_scenarios in zip(periods, active_scenarios_per_period, strict=True):
         if len(active_scenarios) == 1:
             continue
-        previous = problems[-1] if problems else None
+        previous = invalid_periods[-1] if invalid_periods else None
         # Merge with the previous period when the problem continues, so the message shows date ranges.
         if previous is not None and previous[0] == active_scenarios and previous[1].end == period.start:
-            problems[-1] = (active_scenarios, Period(start=previous[1].start, end=period.end))
+            invalid_periods[-1] = (active_scenarios, Period(start=previous[1].start, end=period.end))
         else:
-            problems.append((active_scenarios, period))
+            invalid_periods.append((active_scenarios, period))
 
-    if not problems:
+    if not invalid_periods:
         return
 
     descriptions = []
-    for active_scenarios, period in problems:
+    for active_scenarios, period in invalid_periods:
         period_description = f"{period.start:%Y-%m-%d} to {period.end:%Y-%m-%d}"
         if active_scenarios:
             descriptions.append(
