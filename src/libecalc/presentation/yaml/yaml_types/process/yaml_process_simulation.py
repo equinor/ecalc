@@ -138,46 +138,43 @@ def _validate_scenarios(scenarios: list[YamlProcessScenario], targets: list[Inst
 
 
 def _validate_scenario(scenario: YamlProcessScenario, targets: list[InstanceReference]) -> None:
-    # INACTIVE must be targets of the simulation.
     inactive = scenario.inactive or []
     unknown = [target for target in inactive if target not in targets]
     if unknown:
         raise ValueError(f"Scenario '{scenario.name}': INACTIVE {', '.join(unknown)} not in TARGETS.")
 
-    # A stream distribution is needed exactly when some target is active.
     active_targets = [target for target in targets if target not in inactive]
     stream_distribution = scenario.stream_distribution
-    if stream_distribution is None:
-        if active_targets:
-            raise ValueError(
-                f"Scenario '{scenario.name}': STREAM_DISTRIBUTION is required when a target is active: "
-                f"{', '.join(active_targets)}."
-            )
-        return
-    if not active_targets:
+    if stream_distribution is None and active_targets:
+        raise ValueError(
+            f"Scenario '{scenario.name}': STREAM_DISTRIBUTION is required when a target is active: "
+            f"{', '.join(active_targets)}."
+        )
+    if stream_distribution is not None and not active_targets:
         raise ValueError(
             f"Scenario '{scenario.name}': all TARGETS are INACTIVE, so STREAM_DISTRIBUTION must be left out."
         )
+    if stream_distribution is None:
+        return
 
-    # A target that is off in the whole scenario can not be used anywhere in its stream distribution.
-    referenced: set[InstanceReference] = set()
-    for setting in stream_distribution.settings:
-        referenced.update(setting.rate_fractions, setting.inactive or [])
-        for overflow in setting.overflow or []:
-            referenced.update((overflow.from_reference, overflow.to_reference))
-    in_stream_distribution = [target for target in inactive if target in referenced]
-    if in_stream_distribution:
+    named_targets = _targets_named_in(stream_distribution)
+    inactive_in_stream_distribution = [target for target in inactive if target in named_targets]
+    if inactive_in_stream_distribution:
         raise ValueError(
-            f"Scenario '{scenario.name}': {', '.join(in_stream_distribution)} is INACTIVE in the scenario and can "
-            "not be in its STREAM_DISTRIBUTION."
+            f"Scenario '{scenario.name}': {', '.join(inactive_in_stream_distribution)} is INACTIVE in the "
+            "scenario and can not be in its STREAM_DISTRIBUTION."
         )
 
-    # The stream distribution must cover the active targets, as for a simulation without scenarios.
-    _validate_stream_distribution(
-        stream_distribution,
-        targets=active_targets,
-        context=f"Scenario '{scenario.name}': ",
-    )
+    _validate_stream_distribution(stream_distribution, targets=active_targets, context=f"Scenario '{scenario.name}': ")
+
+
+def _targets_named_in(stream_distribution: YamlCommonStreamDistribution) -> set[InstanceReference]:
+    named_targets: set[InstanceReference] = set()
+    for setting in stream_distribution.settings:
+        named_targets.update(setting.rate_fractions, setting.inactive or [])
+        for overflow in setting.overflow or []:
+            named_targets.update((overflow.from_reference, overflow.to_reference))
+    return named_targets
 
 
 def _validate_stream_distribution(
