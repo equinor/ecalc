@@ -105,15 +105,6 @@ def _asset(
             id="placed compressor on no shaft",
         ),
         pytest.param(
-            [
-                YamlShaft(name="shaft_a", compressors=["lp_compressor"]),
-                YamlShaft(name="shaft_b", compressors=["hp_compressor"]),
-            ],
-            [_pipeline("export_pipeline", "lp_compressor", "hp_compressor")],
-            "has compressors on multiple shafts",
-            id="pipeline on two shafts",
-        ),
-        pytest.param(
             [YamlShaft(name="common_shaft", compressors=["export_compressor", "injection_compressor"])],
             [
                 _pipeline("export_pipeline", "export_compressor"),
@@ -133,6 +124,17 @@ def _asset(
 def test_rejects_invalid_shaft_membership(shafts, pipelines, message):
     with pytest.raises(ValidationError, match=message):
         _asset(shafts=shafts, pipelines=pipelines)
+
+
+def test_accepts_pipeline_with_compressors_on_different_shafts():
+    # Passes if asset validation does not raise
+    _asset(
+        shafts=[
+            YamlShaft(name="shaft_a", compressors=["lp_compressor"]),
+            YamlShaft(name="shaft_b", compressors=["hp_compressor"]),
+        ],
+        pipelines=[_pipeline("export_pipeline", "lp_compressor", "hp_compressor")],
+    )
 
 
 @pytest.mark.parametrize(

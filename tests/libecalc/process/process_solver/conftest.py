@@ -342,15 +342,16 @@ def single_compressor_pipeline_section_factory(
         head_hi: float,
         head_lo: float,
         inlet_temperature_kelvin: float,
+        shaft: Shaft | None = None,
     ) -> PipelineSection:
-        """One independently-shafted process section: TemperatureSetter → Compressor with individual ASV."""
+        """One process section: TemperatureSetter → Compressor with individual ASV. Own shaft unless one is given."""
         chart_data = affinity_law_scaled_variable_speed_chart_data_factory(min_rate, max_rate, head_hi, head_lo)
 
         compressor = compressor_factory(
             chart_data=chart_data,
         )
 
-        shaft = VariableSpeedShaft()
+        shaft = shaft or VariableSpeedShaft()
         shaft.connect(compressor)
 
         mixer = direct_mixer_factory()

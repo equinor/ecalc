@@ -1,3 +1,6 @@
+from collections.abc import Mapping
+
+from libecalc.ecalc_model.equipment.equipment_id import EquipmentId
 from libecalc.ecalc_model.process.process_units import TimeSeriesProcessUnit
 from libecalc.presentation.yaml.mappers.process.mapped_section_validator import MappedSectionValidator
 from libecalc.presentation.yaml.mappers.process.process_partitioner import (
@@ -27,13 +30,14 @@ class ProcessSectionBuilder:
         process_unit_map: dict[ProcessUnitId, TimeSeriesProcessUnit],
         unit_name_to_id: dict[InstanceReference, ProcessUnitId],
         pipeline_constraints: list[YamlProcessConstraint],
+        shaft_by_compressor: Mapping[EquipmentId, EquipmentId],
     ) -> list[MappedSection]:
         sections = self._partitioner.partition(
             process_unit_map=process_unit_map,
             unit_name_to_id=unit_name_to_id,
             pipeline_constraints=pipeline_constraints,
         )
-        self._validator.validate(sections)
+        self._validator.validate(sections, shaft_by_compressor)
         return sections
 
     @staticmethod

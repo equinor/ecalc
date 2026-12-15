@@ -2,9 +2,11 @@
 
 import pytest
 
+from libecalc.common.errors.ecalc_validation_error import EcalcValidationException
 from libecalc.process.process_solver.configuration import SpeedConfiguration
 from libecalc.process.process_solver.float_constraint import AbsoluteTolerance, FloatConstraint
 from libecalc.process.process_solver.multi_shaft_equal_ratio_solver import MultiShaftEqualRatioSolver
+from libecalc.process.shaft import VariableSpeedShaft
 
 
 @pytest.fixture
@@ -122,3 +124,14 @@ def test_two_pipeline_intermediate_target_is_geometric_mean(
     # First pipeline should target sqrt(30 * 120) ≈ 60 bara
     intermediate = pipelines[0].get_runner().run(inlet)
     assert intermediate.pressure_bara == pytest.approx(60.0, abs=1.0)
+
+
+def test_sections_sharing_a_shaft_are_rejected(single_compressor_pipeline_section_factory, pipeline_kwargs):
+    shaft = VariableSpeedShaft()
+    sections = [
+        single_compressor_pipeline_section_factory(shaft=shaft, min_rate=200, max_rate=5000, **pipeline_kwargs)
+        for _ in range(2)
+    ]
+
+    with pytest.raises(EcalcValidationException, match="own shaft"):
+        MultiShaftEqualRatioSolver(pipeline_sections=sections)
