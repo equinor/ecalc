@@ -479,6 +479,7 @@ class ProcessSimulationMapper:
         yaml_stream_distribution = yaml_process_simulation.stream_distribution
         yaml_scenarios = yaml_process_simulation.scenarios
         if yaml_stream_distribution is not None:
+            # Without SCENARIOS, one scenario covers all periods.
             scenarios = [
                 ProcessScenario(
                     name=yaml_process_simulation.name,
@@ -549,6 +550,7 @@ class ProcessSimulationMapper:
             self._timeline_phase_service.is_active(phase_reference, self._expression_evaluator)
             for phase_reference in yaml_scenario.active_when
         ]
+        # A scenario is active in a period when any of its phases is active.
         return [any(is_active) for is_active in zip(*is_active_by_phase, strict=True)]
 
     def _map_stream_distribution(
@@ -610,6 +612,7 @@ def _validate_one_active_scenario_per_period(
         if len(active_scenarios) == 1:
             continue
         previous = problems[-1] if problems else None
+        # Merge with the previous period when the problem continues, so the message shows date ranges.
         if previous is not None and previous[0] == active_scenarios and previous[1].end == period.start:
             problems[-1] = (active_scenarios, Period(start=previous[1].start, end=period.end))
         else:

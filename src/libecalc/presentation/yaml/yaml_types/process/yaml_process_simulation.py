@@ -137,11 +137,13 @@ def _validate_scenarios(scenarios: list[YamlProcessScenario], targets: list[Inst
 
 
 def _validate_scenario(scenario: YamlProcessScenario, targets: list[InstanceReference]) -> None:
+    # INACTIVE must be targets of the simulation.
     inactive = scenario.inactive or []
     unknown = [target for target in inactive if target not in targets]
     if unknown:
         raise ValueError(f"Scenario '{scenario.name}': INACTIVE {', '.join(unknown)} not in TARGETS.")
 
+    # A target that is off in the whole scenario can not be used anywhere in its stream distribution.
     referenced: set[InstanceReference] = set()
     for setting in scenario.stream_distribution.settings:
         referenced.update(setting.rate_fractions, setting.inactive or [])
@@ -154,6 +156,7 @@ def _validate_scenario(scenario: YamlProcessScenario, targets: list[InstanceRefe
             "not be in its STREAM_DISTRIBUTION."
         )
 
+    # The stream distribution must cover the active targets, as for a simulation without scenarios.
     _validate_stream_distribution(
         scenario.stream_distribution,
         targets=[target for target in targets if target not in inactive],
