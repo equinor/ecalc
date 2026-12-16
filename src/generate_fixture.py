@@ -20,6 +20,8 @@ def main(
         reference_model.export_example_page(docs_directory, model, files),
         minimal_pump_model.export_example_archive(archive_directory, minimal_pump_files),
         minimal_pump_model.export_example_page(docs_directory, minimal_pump, minimal_pump_files),
+        reference_model.export_walkthrough_page(docs_directory),
+        *reference_model.export_walkthrough_archives(archive_directory),
     ]
     for path in generated_paths:
         print(f"Generated: {path}")

@@ -76,6 +76,12 @@ const config: Config = {
     ],
   ],
   themeConfig: {
+      mermaid: {
+        options: {
+          themeVariables: { fontSize: '11px' },
+          flowchart: { padding: 12, htmlLabels: true, wrappingWidth: 160 },
+        },
+      },
       navbar: {
         title: '',
         logo: {

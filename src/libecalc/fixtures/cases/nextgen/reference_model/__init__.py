@@ -9,3 +9,4 @@ from .export import (
     resource_paths,
 )
 from .model import RESOURCE_DIRECTORY, build_reference_model
+from .walkthrough import export_walkthrough_archives, export_walkthrough_page, render_walkthrough_page
