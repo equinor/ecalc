@@ -43,28 +43,24 @@ def test_convert_rate_to_am3_per_hour():
 
 
 def test_convert_head_to_joule_per_kg():
-    result = convert_head_to_joule_per_kg(head_values=[1, 2, 3], input_unit=Unit.POLYTROPIC_HEAD_KILO_JOULE_PER_KG)
+    result = convert_head_to_joule_per_kg(head_values=[1, 2, 3], input_unit=Unit.HEAD_KILO_JOULE_PER_KG)
     assert result == [1000, 2000, 3000]
 
-    result = convert_head_to_joule_per_kg(head_values=[1, 2, 3], input_unit=Unit.POLYTROPIC_HEAD_JOULE_PER_KG)
+    result = convert_head_to_joule_per_kg(head_values=[1, 2, 3], input_unit=Unit.HEAD_JOULE_PER_KG)
     assert result == [1, 2, 3]
 
-    result = convert_head_to_joule_per_kg(head_values=[1, 2, 3], input_unit=Unit.POLYTROPIC_HEAD_METER_LIQUID_COLUMN)
+    result = convert_head_to_joule_per_kg(head_values=[1, 2, 3], input_unit=Unit.HEAD_METER_LIQUID_COLUMN)
     assert result == [9.81, 9.81 * 2, 9.81 * 3]
 
 
 def test_convert_head_to_meter_liquid_column():
-    result = convert_head_to_meter_liquid_column(
-        head_values=[1, 2, 3], input_unit=Unit.POLYTROPIC_HEAD_KILO_JOULE_PER_KG
-    )
+    result = convert_head_to_meter_liquid_column(head_values=[1, 2, 3], input_unit=Unit.HEAD_KILO_JOULE_PER_KG)
     assert result == [1000 / 9.81, 2000 / 9.81, 3000 / 9.81]
 
-    result = convert_head_to_meter_liquid_column(head_values=[1, 2, 3], input_unit=Unit.POLYTROPIC_HEAD_JOULE_PER_KG)
+    result = convert_head_to_meter_liquid_column(head_values=[1, 2, 3], input_unit=Unit.HEAD_JOULE_PER_KG)
     assert result == [1 / 9.81, 2 / 9.81, 3 / 9.81]
 
-    result = convert_head_to_meter_liquid_column(
-        head_values=[1, 2, 3], input_unit=Unit.POLYTROPIC_HEAD_METER_LIQUID_COLUMN
-    )
+    result = convert_head_to_meter_liquid_column(head_values=[1, 2, 3], input_unit=Unit.HEAD_METER_LIQUID_COLUMN)
     assert result == [1, 2, 3]
 
 

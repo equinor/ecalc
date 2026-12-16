@@ -252,7 +252,7 @@ class PumpResult:
 
     operational_head = ConcatenatedProperty(
         TimeSeriesFloat,
-        unit=Unit.POLYTROPIC_HEAD_JOULE_PER_KG,
+        unit=Unit.HEAD_JOULE_PER_KG,
         accessor=lambda result: result.energy_function_result.operational_head,
         fill_value=0.0,
     )

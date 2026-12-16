@@ -465,7 +465,7 @@ def test_single_speed_compressor_train_vs_unisim_methane(single_speed_compressor
     expected_power = np.array([7.577819961, 6.440134787, 7.728668854, 6.687897402, 9.620088576])
 
     # Note: Given data was meter liquid column. We need to compare against kJ/kg
-    # expected_head = Unit.POLYTROPIC_HEAD_METER_LIQUID_COLUMN.to(Unit.POLYTROPIC_HEAD_KILO_JOULE_PER_KG)(
+    # expected_head = Unit.HEAD_METER_LIQUID_COLUMN.to(Unit.HEAD_KILO_JOULE_PER_KG)(
     #     np.array([16129.34382, 15530.2335, 15595.82912, 17449.38821, 8944.004374])
     # )
     expected_efficiency = np.array([0.723876159, 0.7469255823, 0.7254063622, 0.7449794342, 0.7090675589])  # [-]

@@ -257,7 +257,7 @@ def test_fluid_streams(unisim_test_data):
     ]
 
     compressor_data_enthalpy_change_joule_per_kg = (
-        Unit.POLYTROPIC_HEAD_KILO_JOULE_PER_KG.to(Unit.POLYTROPIC_HEAD_JOULE_PER_KG)(
+        Unit.HEAD_KILO_JOULE_PER_KG.to(Unit.HEAD_JOULE_PER_KG)(
             unisim_test_data.compressor_data.polytropic_heads_kJ_per_kg
         )
         / unisim_test_data.compressor_data.polytropic_efficiency
