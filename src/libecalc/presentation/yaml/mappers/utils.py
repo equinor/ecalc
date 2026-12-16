@@ -9,9 +9,9 @@ from libecalc.presentation.yaml.yaml_keywords import EcalcYamlKeywords
 YAML_UNIT_MAPPING: dict[str, Unit] = {
     EcalcYamlKeywords.consumer_chart_efficiency_unit_factor: Unit.FRACTION,
     EcalcYamlKeywords.consumer_chart_efficiency_unit_percentage: Unit.PERCENTAGE,
-    EcalcYamlKeywords.consumer_chart_head_unit_kj_per_kg: Unit.POLYTROPIC_HEAD_KILO_JOULE_PER_KG,
-    EcalcYamlKeywords.consumer_chart_head_unit_joule_per_kg: Unit.POLYTROPIC_HEAD_JOULE_PER_KG,
-    EcalcYamlKeywords.consumer_chart_head_unit_m: Unit.POLYTROPIC_HEAD_METER_LIQUID_COLUMN,
+    EcalcYamlKeywords.consumer_chart_head_unit_kj_per_kg: Unit.HEAD_KILO_JOULE_PER_KG,
+    EcalcYamlKeywords.consumer_chart_head_unit_joule_per_kg: Unit.HEAD_JOULE_PER_KG,
+    EcalcYamlKeywords.consumer_chart_head_unit_m: Unit.HEAD_METER_LIQUID_COLUMN,
     EcalcYamlKeywords.consumer_chart_rate_unit_actual_volume_rate: Unit.ACTUAL_VOLUMETRIC_M3_PER_HOUR,
     EcalcYamlKeywords.models_type_compressor_train_stage_control_margin_unit_factor: Unit.FRACTION,
     EcalcYamlKeywords.models_type_compressor_train_stage_control_margin_unit_percentage: Unit.PERCENTAGE,
@@ -33,14 +33,12 @@ def convert_rate_to_am3_per_hour(rate_values: list[float], input_unit: Unit) -> 
 
 def convert_head_to_joule_per_kg(head_values: list[float], input_unit: Unit) -> list[float]:
     """Convert head from [KJ/kg] or [m] to [J/kg]."""
-    if input_unit == Unit.POLYTROPIC_HEAD_KILO_JOULE_PER_KG:
-        return [Unit.POLYTROPIC_HEAD_KILO_JOULE_PER_KG.to(Unit.POLYTROPIC_HEAD_JOULE_PER_KG)(h) for h in head_values]
-    elif input_unit == Unit.POLYTROPIC_HEAD_JOULE_PER_KG:  # KJ/kg
+    if input_unit == Unit.HEAD_KILO_JOULE_PER_KG:
+        return [Unit.HEAD_KILO_JOULE_PER_KG.to(Unit.HEAD_JOULE_PER_KG)(h) for h in head_values]
+    elif input_unit == Unit.HEAD_JOULE_PER_KG:
         return head_values
-    elif input_unit == Unit.POLYTROPIC_HEAD_METER_LIQUID_COLUMN:  # m
-        return [
-            Unit.POLYTROPIC_HEAD_METER_LIQUID_COLUMN.to(Unit.POLYTROPIC_HEAD_JOULE_PER_KG)(head) for head in head_values
-        ]
+    elif input_unit == Unit.HEAD_METER_LIQUID_COLUMN:
+        return [Unit.HEAD_METER_LIQUID_COLUMN.to(Unit.HEAD_JOULE_PER_KG)(head) for head in head_values]
     else:
         msg = (
             f"Chart head unit {input_unit} not (yet) supported."
@@ -52,13 +50,11 @@ def convert_head_to_joule_per_kg(head_values: list[float], input_unit: Unit) -> 
 
 def convert_head_to_meter_liquid_column(head_values: list[float], input_unit: Unit) -> list[float]:
     """Convert head from [KJ/kg], [J/kg] to meter liquid column [m]. This is used for pump charts."""
-    if input_unit == Unit.POLYTROPIC_HEAD_KILO_JOULE_PER_KG:
-        return [
-            Unit.POLYTROPIC_HEAD_KILO_JOULE_PER_KG.to(Unit.POLYTROPIC_HEAD_METER_LIQUID_COLUMN)(h) for h in head_values
-        ]
-    elif input_unit == Unit.POLYTROPIC_HEAD_JOULE_PER_KG:  # KJ/kg
-        return [Unit.POLYTROPIC_HEAD_JOULE_PER_KG.to(Unit.POLYTROPIC_HEAD_METER_LIQUID_COLUMN)(h) for h in head_values]
-    elif input_unit == Unit.POLYTROPIC_HEAD_METER_LIQUID_COLUMN:  # m
+    if input_unit == Unit.HEAD_KILO_JOULE_PER_KG:
+        return [Unit.HEAD_KILO_JOULE_PER_KG.to(Unit.HEAD_METER_LIQUID_COLUMN)(h) for h in head_values]
+    elif input_unit == Unit.HEAD_JOULE_PER_KG:
+        return [Unit.HEAD_JOULE_PER_KG.to(Unit.HEAD_METER_LIQUID_COLUMN)(h) for h in head_values]
+    elif input_unit == Unit.HEAD_METER_LIQUID_COLUMN:
         return head_values
     else:
         msg = (

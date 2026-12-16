@@ -166,9 +166,7 @@ speed	rate	head	efficiency
     df = pd.read_csv(data, sep="\t")
 
     # Head given in meter liquid column. We need the data to be in Polytropic head J/kg.
-    df.loc[:, "head"] = Unit.POLYTROPIC_HEAD_METER_LIQUID_COLUMN.to(Unit.POLYTROPIC_HEAD_JOULE_PER_KG)(
-        df["head"].values
-    )
+    df.loc[:, "head"] = Unit.HEAD_METER_LIQUID_COLUMN.to(Unit.HEAD_JOULE_PER_KG)(df["head"].values)
 
     chart_curves = []
     for speed, curve_data in df.groupby("speed"):

@@ -426,7 +426,7 @@ class ModelResultHelper:
                         operational_head=TimeSeriesHelper.initialize_timeseries(
                             periods=periods,
                             values=model.operational_head,
-                            unit=Unit.POLYTROPIC_HEAD_JOULE_PER_KG,
+                            unit=Unit.HEAD_JOULE_PER_KG,
                         ),
                     )
                 )
@@ -494,7 +494,7 @@ class ModelResultHelper:
                             operational_head=TimeSeriesHelper.initialize_timeseries(
                                 periods=periods,
                                 values=pump_model_result.operational_head,
-                                unit=Unit.POLYTROPIC_HEAD_JOULE_PER_KG,
+                                unit=Unit.HEAD_JOULE_PER_KG,
                             ),
                         )
                     )
@@ -700,17 +700,17 @@ class CompressorHelper:
                 polytropic_enthalpy_change_before_choke_kJ_per_kg=TimeSeriesHelper.initialize_timeseries(
                     periods=periods,
                     values=stage_result.polytropic_enthalpy_change_before_choke_kJ_per_kg,
-                    unit=Unit.POLYTROPIC_HEAD_KILO_JOULE_PER_KG,
+                    unit=Unit.HEAD_KILO_JOULE_PER_KG,
                 ),
                 polytropic_enthalpy_change_kJ_per_kg=TimeSeriesHelper.initialize_timeseries(
                     periods=periods,
                     values=stage_result.polytropic_enthalpy_change_kJ_per_kg,
-                    unit=Unit.POLYTROPIC_HEAD_KILO_JOULE_PER_KG,
+                    unit=Unit.HEAD_KILO_JOULE_PER_KG,
                 ),
                 polytropic_head_kJ_per_kg=TimeSeriesHelper.initialize_timeseries(
                     periods=periods,
                     values=stage_result.polytropic_head_kJ_per_kg,
-                    unit=Unit.POLYTROPIC_HEAD_KILO_JOULE_PER_KG,
+                    unit=Unit.HEAD_KILO_JOULE_PER_KG,
                 ),
                 energy_usage=TimeSeriesHelper.initialize_timeseries(
                     periods=periods,

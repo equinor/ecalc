@@ -78,12 +78,13 @@ class Unit(StrEnum):
     FRACTION = "frac"
     PERCENTAGE = "%"
 
-    POLYTROPIC_HEAD_KILO_JOULE_PER_KG = "kJ/kg"
-    POLYTROPIC_HEAD_JOULE_PER_KG = "J/kg"
-    POLYTROPIC_HEAD_METER_LIQUID_COLUMN = "N.m/kg"
+    HEAD_KILO_JOULE_PER_KG = "kJ/kg"
+    HEAD_JOULE_PER_KG = "J/kg"
+    HEAD_METER_LIQUID_COLUMN = "N.m/kg"
 
     ACTUAL_VOLUMETRIC_M3_PER_HOUR = "Am3/h"
     CUBIC_METER_PER_HOUR = "m3/h"
+    CUBIC_METER_PER_DAY = "m3/d"
     STANDARD_CUBIC_METER_PER_DAY = "Sm3/d"
 
     SPEED_RPM = "RPM"
@@ -118,21 +119,21 @@ class Unit(StrEnum):
         unit_registry[Unit.PERCENTAGE][Unit.FRACTION] = lambda a: a / 100
         unit_registry[Unit.FRACTION][Unit.PERCENTAGE] = lambda a: a * 100
 
-        # Compressor chart polytropic head
-        unit_registry[Unit.POLYTROPIC_HEAD_JOULE_PER_KG][Unit.POLYTROPIC_HEAD_KILO_JOULE_PER_KG] = lambda a: a / 1000
-        unit_registry[Unit.POLYTROPIC_HEAD_KILO_JOULE_PER_KG][Unit.POLYTROPIC_HEAD_JOULE_PER_KG] = lambda a: a * 1000
-        unit_registry[Unit.POLYTROPIC_HEAD_METER_LIQUID_COLUMN][Unit.POLYTROPIC_HEAD_JOULE_PER_KG] = lambda a: (
-            a * UnitConstants.EARTH_GRAVITY
-        )
-        unit_registry[Unit.POLYTROPIC_HEAD_METER_LIQUID_COLUMN][Unit.POLYTROPIC_HEAD_KILO_JOULE_PER_KG] = lambda a: (
+        # Head
+        unit_registry[Unit.HEAD_JOULE_PER_KG][Unit.HEAD_KILO_JOULE_PER_KG] = lambda a: a / 1000
+        unit_registry[Unit.HEAD_KILO_JOULE_PER_KG][Unit.HEAD_JOULE_PER_KG] = lambda a: a * 1000
+        unit_registry[Unit.HEAD_METER_LIQUID_COLUMN][Unit.HEAD_JOULE_PER_KG] = lambda a: a * UnitConstants.EARTH_GRAVITY
+        unit_registry[Unit.HEAD_METER_LIQUID_COLUMN][Unit.HEAD_KILO_JOULE_PER_KG] = lambda a: (
             (a * UnitConstants.EARTH_GRAVITY) / 1000
         )
-        unit_registry[Unit.POLYTROPIC_HEAD_JOULE_PER_KG][Unit.POLYTROPIC_HEAD_METER_LIQUID_COLUMN] = lambda a: (
-            a / UnitConstants.EARTH_GRAVITY
-        )
-        unit_registry[Unit.POLYTROPIC_HEAD_KILO_JOULE_PER_KG][Unit.POLYTROPIC_HEAD_METER_LIQUID_COLUMN] = lambda a: (
+        unit_registry[Unit.HEAD_JOULE_PER_KG][Unit.HEAD_METER_LIQUID_COLUMN] = lambda a: a / UnitConstants.EARTH_GRAVITY
+        unit_registry[Unit.HEAD_KILO_JOULE_PER_KG][Unit.HEAD_METER_LIQUID_COLUMN] = lambda a: (
             (a * 1000) / UnitConstants.EARTH_GRAVITY
         )
+
+        # Liquid volume rate
+        unit_registry[Unit.CUBIC_METER_PER_HOUR][Unit.CUBIC_METER_PER_DAY] = lambda a: a * UnitConstants.HOURS_PER_DAY
+        unit_registry[Unit.CUBIC_METER_PER_DAY][Unit.CUBIC_METER_PER_HOUR] = lambda a: a / UnitConstants.HOURS_PER_DAY
 
         # Other
         unit_registry[Unit.KG_BOE][Unit.KG_SM3] = lambda a: a * 6.29

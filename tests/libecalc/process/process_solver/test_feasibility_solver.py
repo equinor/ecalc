@@ -65,7 +65,7 @@ _TWO_STAGE_ABOVE_MAX_TARGET = 500.0  # above two-stage maximum achievable (~450 
 _TWO_STAGE_INSIDE_RATE = 2_710_050  # well inside capacity at 250 bara
 _TWO_STAGE_HIGH_RATE = 6_000_000  # exceeds two-stage capacity at 250 bara
 
-_HEAD_CONV = Unit.POLYTROPIC_HEAD_METER_LIQUID_COLUMN.to(Unit.POLYTROPIC_HEAD_JOULE_PER_KG)
+_HEAD_CONV = Unit.HEAD_METER_LIQUID_COLUMN.to(Unit.HEAD_JOULE_PER_KG)
 
 # Unisim methane compressor chart: (speed_rpm, [(rate_m3h, head_m, efficiency), ...])
 _UNISIM_CURVES = [
