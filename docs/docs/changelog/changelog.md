@@ -1,5 +1,36 @@
 # Changelog
 
+## [15.15.0](https://github.com/equinor/ecalc/compare/v15.14.0...v15.15.0) (2026-12-16)
+
+
+### ⚠ BREAKING CHANGES
+
+* Unit.POLYTROPIC_HEAD_KILO_JOULE_PER_KG, POLYTROPIC_HEAD_JOULE_PER_KG and POLYTROPIC_HEAD_METER_LIQUID_COLUMN are removed. Use the HEAD_* names instead.
+
+### Features
+
+* rename head units to HEAD_* and add m3/d liquid rate unit ([#2025](https://github.com/equinor/ecalc/issues/2025)) ([eed75a5](https://github.com/equinor/ecalc/commit/eed75a5154d69be138d3d77bbd925f982e36a2c4))
+
+
+### Bug Fixes
+
+* wrap flash errors in process unit ([0fe46db](https://github.com/equinor/ecalc/commit/0fe46db5d2b1e69469b3889cc4bf33b0f8eae5e3))
+
+
+### Documentation
+
+* **libecalc:** walkthrough proposal for the NextGen example model ([#2017](https://github.com/equinor/ecalc/issues/2017)) ([d07e2a7](https://github.com/equinor/ecalc/commit/d07e2a790d4c95aa399acb9efb1e2057bbd57a8d))
+
+
+### Miscellaneous Chores
+
+* **deps:** bump googleapis/release-please-action from 5.0.0 to 5.0.1 ([ae4c33a](https://github.com/equinor/ecalc/commit/ae4c33aa63888eef0335a2a52f4d5aa8ca4b8889))
+
+
+### Continuous Integration
+
+* make libecalc PyPI publish idempotent and pinned to release commit ([e38f3f2](https://github.com/equinor/ecalc/commit/e38f3f247f734ca05c57be9ebf016f8146c20053))
+
 ## [15.14.0](https://github.com/equinor/ecalc/compare/v15.13.0...v15.14.0) (2026-12-14)
 
 
