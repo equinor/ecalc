@@ -3,7 +3,7 @@ from typing import overload
 from libecalc.common.errors.ecalc_validation_error import EcalcValidationException
 from libecalc.common.logger import logger
 from libecalc.common.units import Unit
-from libecalc.dto.types import ChartControlMarginUnit, ChartEfficiencyUnit, ChartPolytropicHeadUnit, ChartRateUnit
+from libecalc.dto.types import ChartControlMarginUnit, ChartEfficiencyUnit, ChartRateUnit
 from libecalc.presentation.yaml.yaml_keywords import EcalcYamlKeywords
 
 YAML_UNIT_MAPPING: dict[str, Unit] = {
@@ -11,7 +11,8 @@ YAML_UNIT_MAPPING: dict[str, Unit] = {
     EcalcYamlKeywords.consumer_chart_efficiency_unit_percentage: Unit.PERCENTAGE,
     EcalcYamlKeywords.consumer_chart_head_unit_kj_per_kg: Unit.HEAD_KILO_JOULE_PER_KG,
     EcalcYamlKeywords.consumer_chart_head_unit_joule_per_kg: Unit.HEAD_JOULE_PER_KG,
-    EcalcYamlKeywords.consumer_chart_head_unit_m: Unit.HEAD_METER_LIQUID_COLUMN,
+    EcalcYamlKeywords.consumer_chart_head_unit_m: Unit.HEAD_METER,
+    EcalcYamlKeywords.consumer_chart_head_unit_meter: Unit.HEAD_METER,
     EcalcYamlKeywords.consumer_chart_rate_unit_actual_volume_rate: Unit.ACTUAL_VOLUMETRIC_M3_PER_HOUR,
     EcalcYamlKeywords.models_type_compressor_train_stage_control_margin_unit_factor: Unit.FRACTION,
     EcalcYamlKeywords.models_type_compressor_train_stage_control_margin_unit_percentage: Unit.PERCENTAGE,
@@ -32,37 +33,8 @@ def convert_rate_to_am3_per_hour(rate_values: list[float], input_unit: Unit) -> 
 
 
 def convert_head_to_joule_per_kg(head_values: list[float], input_unit: Unit) -> list[float]:
-    """Convert head from [KJ/kg] or [m] to [J/kg]."""
-    if input_unit == Unit.HEAD_KILO_JOULE_PER_KG:
-        return [Unit.HEAD_KILO_JOULE_PER_KG.to(Unit.HEAD_JOULE_PER_KG)(h) for h in head_values]
-    elif input_unit == Unit.HEAD_JOULE_PER_KG:
-        return head_values
-    elif input_unit == Unit.HEAD_METER_LIQUID_COLUMN:
-        return [Unit.HEAD_METER_LIQUID_COLUMN.to(Unit.HEAD_JOULE_PER_KG)(head) for head in head_values]
-    else:
-        msg = (
-            f"Chart head unit {input_unit} not (yet) supported."
-            f"Must be one of {', '.join(list(ChartPolytropicHeadUnit))}"
-        )
-        logger.error(msg)
-        raise EcalcValidationException(msg)
-
-
-def convert_head_to_meter_liquid_column(head_values: list[float], input_unit: Unit) -> list[float]:
-    """Convert head from [KJ/kg], [J/kg] to meter liquid column [m]. This is used for pump charts."""
-    if input_unit == Unit.HEAD_KILO_JOULE_PER_KG:
-        return [Unit.HEAD_KILO_JOULE_PER_KG.to(Unit.HEAD_METER_LIQUID_COLUMN)(h) for h in head_values]
-    elif input_unit == Unit.HEAD_JOULE_PER_KG:
-        return [Unit.HEAD_JOULE_PER_KG.to(Unit.HEAD_METER_LIQUID_COLUMN)(h) for h in head_values]
-    elif input_unit == Unit.HEAD_METER_LIQUID_COLUMN:
-        return head_values
-    else:
-        msg = (
-            f"Chart head unit {input_unit} not (yet) supported."
-            f"Must be one of {', '.join(list(ChartPolytropicHeadUnit))}"
-        )
-        logger.error(msg)
-        raise EcalcValidationException(msg)
+    """Convert head from [kJ/kg], [J/kg] or [m] to [J/kg]."""
+    return [input_unit.to(Unit.HEAD_JOULE_PER_KG)(h) for h in head_values]
 
 
 def convert_temperature_to_kelvin(temperature_values: list[float], input_unit: Unit) -> list[float]:

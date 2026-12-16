@@ -29,27 +29,43 @@ class YamlHeadUnits(enum.StrEnum):
     JOULE_PER_KG = "JOULE_PER_KG"
 
 
+class YamlChartHeadUnits(enum.StrEnum):
+    METER = "METER"
+    KJ_PER_KG = "KJ_PER_KG"
+    JOULE_PER_KG = "JOULE_PER_KG"
+
+
 class YamlEfficiencyUnits(enum.StrEnum):
     FRACTION = "FRACTION"
     PERCENTAGE = "PERCENTAGE"
 
 
+YamlChartRateUnit = Annotated[
+    YamlRateUnits,
+    Field(description="Unit for rate in chart. Currently only AM3_PER_HOUR is supported", title="RATE"),
+]
+YamlChartEfficiencyUnit = Annotated[
+    YamlEfficiencyUnits,
+    Field(description="Unit of efficiency in chart. Supported units are PERCENTAGE and FRACTION.", title="EFFICIENCY"),
+]
+
+
 class YamlUnits(YamlBase):
-    rate: YamlRateUnits = Field(
-        YamlRateUnits.AM3_PER_HOUR,
-        description="Unit for rate in chart. Currently only AM3_PER_HOUR is supported",
-        title="RATE",
-    )
-    head: YamlHeadUnits = Field(
-        YamlHeadUnits.M,
-        description="Unit for head in chart. Supported units are M, KJ_PER_KG, JOULE_PER_KG",
-        title="HEAD",
-    )
-    efficiency: YamlEfficiencyUnits = Field(
-        YamlEfficiencyUnits.PERCENTAGE,
-        description="Unit of efficiency in chart. Supported units are PERCENTAGE and FRACTION.",
-        title="EFFICIENCY",
-    )
+    rate: YamlChartRateUnit = YamlRateUnits.AM3_PER_HOUR
+    head: Annotated[
+        YamlHeadUnits,
+        Field(description="Unit for head in chart. Supported units are M, KJ_PER_KG, JOULE_PER_KG", title="HEAD"),
+    ] = YamlHeadUnits.M
+    efficiency: YamlChartEfficiencyUnit = YamlEfficiencyUnits.PERCENTAGE
+
+
+class YamlChartUnits(YamlBase):
+    rate: YamlChartRateUnit
+    head: Annotated[
+        YamlChartHeadUnits,
+        Field(description="Unit for head in chart. Supported units are METER, KJ_PER_KG, JOULE_PER_KG", title="HEAD"),
+    ]
+    efficiency: YamlChartEfficiencyUnit
 
 
 def UnitsField():

@@ -23,10 +23,10 @@ from libecalc.presentation.yaml.yaml_entities import MemoryResource, ResourceStr
 from libecalc.presentation.yaml.yaml_types import YamlBase
 from libecalc.presentation.yaml.yaml_types.components.yaml_expression_type import YamlExpressionType
 from libecalc.presentation.yaml.yaml_types.models.yaml_compressor_chart import (
+    YamlChartHeadUnits,
+    YamlChartUnits,
     YamlEfficiencyUnits,
-    YamlHeadUnits,
     YamlRateUnits,
-    YamlUnits,
 )
 from libecalc.presentation.yaml.yaml_types.pump.yaml_liquid_stream import YamlLiquidInletStream
 from libecalc.presentation.yaml.yaml_types.pump.yaml_pump_model import YamlPumpModel
@@ -85,9 +85,9 @@ def _model_data() -> dict:
         YamlPumpChartBuilder()
         .with_curves(YamlFileBuilder().with_file(CHART_FILE_NAME).validate())
         .with_units(
-            YamlUnits(
+            YamlChartUnits(
                 rate=YamlRateUnits.AM3_PER_HOUR,
-                head=YamlHeadUnits.JOULE_PER_KG,
+                head=YamlChartHeadUnits.JOULE_PER_KG,
                 efficiency=YamlEfficiencyUnits.FRACTION,
             )
         )

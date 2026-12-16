@@ -4,10 +4,10 @@ from typing import Any
 from libecalc.common.utils.rates import RateType
 from libecalc.presentation.yaml.yaml_types.components.yaml_expression_type import YamlExpressionType
 from libecalc.presentation.yaml.yaml_types.models.yaml_compressor_chart import (
+    YamlChartHeadUnits,
+    YamlChartUnits,
     YamlEfficiencyUnits,
-    YamlHeadUnits,
     YamlRateUnits,
-    YamlUnits,
 )
 from libecalc.presentation.yaml.yaml_types.process.yaml_process_references import InstanceReference
 from libecalc.presentation.yaml.yaml_types.pump.yaml_liquid_stream import YamlLiquidStreamRateUnit
@@ -65,9 +65,9 @@ def pump_model(efficiency_gain: float = 0.0):
         YamlPumpChartBuilder()
         .with_curves([curve])
         .with_units(
-            YamlUnits(
+            YamlChartUnits(
                 rate=YamlRateUnits.AM3_PER_HOUR,
-                head=YamlHeadUnits.M,
+                head=YamlChartHeadUnits.METER,
                 efficiency=YamlEfficiencyUnits.PERCENTAGE,
             )
         )

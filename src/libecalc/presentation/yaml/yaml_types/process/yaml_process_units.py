@@ -4,7 +4,7 @@ from pydantic import Field
 
 from libecalc.presentation.yaml.yaml_types import YamlBase
 from libecalc.presentation.yaml.yaml_types.components.yaml_expression_type import YamlExpressionType
-from libecalc.presentation.yaml.yaml_types.models.yaml_compressor_chart import UnitsField, YamlCurve, YamlUnits
+from libecalc.presentation.yaml.yaml_types.models.yaml_compressor_chart import YamlChartUnits, YamlCurve
 from libecalc.presentation.yaml.yaml_types.models.yaml_compressor_stages import YamlControlMarginUnits
 from libecalc.presentation.yaml.yaml_types.process.yaml_process_references import InstanceReference
 from libecalc.presentation.yaml.yaml_types.streams.yaml_inlet_stream import YamlInletStream, YamlInletStreamRate
@@ -21,7 +21,7 @@ class YamlCompressorChart(YamlBase):
         DataOrFile[list[YamlCurve]],
         Field(description="Compressor chart curves, one per speed.", title="CURVES"),
     ]
-    units: YamlUnits = UnitsField()
+    units: Annotated[YamlChartUnits, Field(description="The units of the chart curves.", title="UNITS")]
 
 
 class YamlCompressorModelChart(YamlBase):

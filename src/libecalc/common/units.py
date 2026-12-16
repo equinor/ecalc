@@ -80,7 +80,7 @@ class Unit(StrEnum):
 
     HEAD_KILO_JOULE_PER_KG = "kJ/kg"
     HEAD_JOULE_PER_KG = "J/kg"
-    HEAD_METER_LIQUID_COLUMN = "N.m/kg"
+    HEAD_METER = "m"
 
     ACTUAL_VOLUMETRIC_M3_PER_HOUR = "Am3/h"
     CUBIC_METER_PER_HOUR = "m3/h"
@@ -122,14 +122,10 @@ class Unit(StrEnum):
         # Head
         unit_registry[Unit.HEAD_JOULE_PER_KG][Unit.HEAD_KILO_JOULE_PER_KG] = lambda a: a / 1000
         unit_registry[Unit.HEAD_KILO_JOULE_PER_KG][Unit.HEAD_JOULE_PER_KG] = lambda a: a * 1000
-        unit_registry[Unit.HEAD_METER_LIQUID_COLUMN][Unit.HEAD_JOULE_PER_KG] = lambda a: a * UnitConstants.EARTH_GRAVITY
-        unit_registry[Unit.HEAD_METER_LIQUID_COLUMN][Unit.HEAD_KILO_JOULE_PER_KG] = lambda a: (
-            (a * UnitConstants.EARTH_GRAVITY) / 1000
-        )
-        unit_registry[Unit.HEAD_JOULE_PER_KG][Unit.HEAD_METER_LIQUID_COLUMN] = lambda a: a / UnitConstants.EARTH_GRAVITY
-        unit_registry[Unit.HEAD_KILO_JOULE_PER_KG][Unit.HEAD_METER_LIQUID_COLUMN] = lambda a: (
-            (a * 1000) / UnitConstants.EARTH_GRAVITY
-        )
+        unit_registry[Unit.HEAD_METER][Unit.HEAD_JOULE_PER_KG] = lambda a: a * UnitConstants.EARTH_GRAVITY
+        unit_registry[Unit.HEAD_METER][Unit.HEAD_KILO_JOULE_PER_KG] = lambda a: (a * UnitConstants.EARTH_GRAVITY) / 1000
+        unit_registry[Unit.HEAD_JOULE_PER_KG][Unit.HEAD_METER] = lambda a: a / UnitConstants.EARTH_GRAVITY
+        unit_registry[Unit.HEAD_KILO_JOULE_PER_KG][Unit.HEAD_METER] = lambda a: (a * 1000) / UnitConstants.EARTH_GRAVITY
 
         # Liquid volume rate
         unit_registry[Unit.CUBIC_METER_PER_HOUR][Unit.CUBIC_METER_PER_DAY] = lambda a: a * UnitConstants.HOURS_PER_DAY

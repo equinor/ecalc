@@ -1,9 +1,9 @@
 from libecalc.common.utils.rates import RateType
 from libecalc.presentation.yaml.yaml_types.models.yaml_compressor_chart import (
+    YamlChartHeadUnits,
+    YamlChartUnits,
     YamlEfficiencyUnits,
-    YamlHeadUnits,
     YamlRateUnits,
-    YamlUnits,
 )
 from libecalc.presentation.yaml.yaml_types.models.yaml_fluid import YamlEosModel, YamlPredefinedFluidType
 from libecalc.presentation.yaml.yaml_types.process.yaml_process_pipeline import YamlPipelineChange
@@ -37,9 +37,9 @@ def compressor_chart_model(chart_file: str):
         YamlCompressorChartBuilder()
         .with_curves(YamlFileBuilder().with_file(chart_file).validate())
         .with_units(
-            YamlUnits(
+            YamlChartUnits(
                 rate=YamlRateUnits.AM3_PER_HOUR,
-                head=YamlHeadUnits.M,
+                head=YamlChartHeadUnits.METER,
                 efficiency=YamlEfficiencyUnits.FRACTION,
             )
         )

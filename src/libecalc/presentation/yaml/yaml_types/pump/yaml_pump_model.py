@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 from pydantic import ConfigDict, Field
 
 from libecalc.presentation.yaml.yaml_types import YamlBase
-from libecalc.presentation.yaml.yaml_types.models.yaml_compressor_chart import UnitsField, YamlCurve, YamlUnits
+from libecalc.presentation.yaml.yaml_types.models.yaml_compressor_chart import YamlChartUnits, YamlCurve
 from libecalc.presentation.yaml.yaml_types.yaml_data_or_file import DataOrFile
 
 
@@ -17,7 +17,7 @@ class YamlPumpChart(YamlBase):
             description="Pump chart curves, one per speed. A single speed gives a single-speed pump.",
         ),
     ]
-    units: YamlUnits = UnitsField()
+    units: Annotated[YamlChartUnits, Field(title="UNITS", description="The units of the chart curves.")]
 
 
 class YamlPumpModel(YamlBase):

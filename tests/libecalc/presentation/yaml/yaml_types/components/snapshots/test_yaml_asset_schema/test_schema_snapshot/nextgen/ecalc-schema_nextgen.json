@@ -84,6 +84,42 @@
             "title": "TimelinePhaseType",
             "type": "string"
         },
+        "YamlChartHeadUnits": {
+            "enum": [
+                "METER",
+                "KJ_PER_KG",
+                "JOULE_PER_KG"
+            ],
+            "title": "YamlChartHeadUnits",
+            "type": "string"
+        },
+        "YamlChartUnits": {
+            "additionalProperties": false,
+            "properties": {
+                "EFFICIENCY": {
+                    "$ref": "#/$defs/YamlEfficiencyUnits",
+                    "description": "Unit of efficiency in chart. Supported units are PERCENTAGE and FRACTION.",
+                    "title": "EFFICIENCY"
+                },
+                "HEAD": {
+                    "$ref": "#/$defs/YamlChartHeadUnits",
+                    "description": "Unit for head in chart. Supported units are METER, KJ_PER_KG, JOULE_PER_KG",
+                    "title": "HEAD"
+                },
+                "RATE": {
+                    "$ref": "#/$defs/YamlRateUnits",
+                    "description": "Unit for rate in chart. Currently only AM3_PER_HOUR is supported",
+                    "title": "RATE"
+                }
+            },
+            "required": [
+                "RATE",
+                "HEAD",
+                "EFFICIENCY"
+            ],
+            "title": "YamlChartUnits",
+            "type": "object"
+        },
         "YamlCombustionEngineModelChange": {
             "additionalProperties": false,
             "description": "A dated change of a gas turbine's or diesel engine's model. The unit stays the same unit in the energy network;\nonly the model used to convert power to fuel changes.",
@@ -314,13 +350,14 @@
                     "title": "CURVES"
                 },
                 "UNITS": {
-                    "$ref": "#/$defs/YamlUnits",
-                    "description": "Defines the units",
+                    "$ref": "#/$defs/YamlChartUnits",
+                    "description": "The units of the chart curves.",
                     "title": "UNITS"
                 }
             },
             "required": [
-                "CURVES"
+                "CURVES",
+                "UNITS"
             ],
             "title": "YamlCompressorChart",
             "type": "object"
@@ -1841,15 +1878,6 @@
             "title": "GeneratorSetEngineDefinition",
             "type": "object"
         },
-        "YamlHeadUnits": {
-            "enum": [
-                "M",
-                "KJ_PER_KG",
-                "JOULE_PER_KG"
-            ],
-            "title": "YamlHeadUnits",
-            "type": "string"
-        },
         "YamlIndividualStreamDistribution": {
             "additionalProperties": false,
             "properties": {
@@ -2784,13 +2812,14 @@
                     "title": "CURVES"
                 },
                 "UNITS": {
-                    "$ref": "#/$defs/YamlUnits",
-                    "description": "Defines the units",
+                    "$ref": "#/$defs/YamlChartUnits",
+                    "description": "The units of the chart curves.",
                     "title": "UNITS"
                 }
             },
             "required": [
-                "CURVES"
+                "CURVES",
+                "UNITS"
             ],
             "title": "PUMP_CHART",
             "type": "object"
@@ -3556,31 +3585,6 @@
                 "CURVE"
             ],
             "title": "TurbineDefinition",
-            "type": "object"
-        },
-        "YamlUnits": {
-            "additionalProperties": false,
-            "properties": {
-                "EFFICIENCY": {
-                    "$ref": "#/$defs/YamlEfficiencyUnits",
-                    "default": "PERCENTAGE",
-                    "description": "Unit of efficiency in chart. Supported units are PERCENTAGE and FRACTION.",
-                    "title": "EFFICIENCY"
-                },
-                "HEAD": {
-                    "$ref": "#/$defs/YamlHeadUnits",
-                    "default": "M",
-                    "description": "Unit for head in chart. Supported units are M, KJ_PER_KG, JOULE_PER_KG",
-                    "title": "HEAD"
-                },
-                "RATE": {
-                    "$ref": "#/$defs/YamlRateUnits",
-                    "default": "AM3_PER_HOUR",
-                    "description": "Unit for rate in chart. Currently only AM3_PER_HOUR is supported",
-                    "title": "RATE"
-                }
-            },
-            "title": "YamlUnits",
             "type": "object"
         }
     },
