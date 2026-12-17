@@ -2,16 +2,11 @@ from __future__ import annotations
 
 import abc
 
-from libecalc.energy.energy_failure import (
-    EnergyFailure,
-    capacity_failures,
-    check_capacity,
-    check_minimum_load,
-    minimum_load_failures,
-)
+from libecalc.energy.energy_failure import EnergyFailure
 from libecalc.energy.energy_types import Energy
 from libecalc.energy.energy_unit import EnergyUnit
 from libecalc.energy.ids import EnergyConnectionId, EnergyUnitId
+from libecalc.energy.operating_limits import OperatingLimits
 
 
 class Converter(EnergyUnit, abc.ABC):
@@ -39,23 +34,21 @@ class Converter(EnergyUnit, abc.ABC):
         super().__init__(name, energy_unit_id)
         self._output_energy = output_energy
         self._input_connection_id = input_connection_id
-        self._capacity = check_capacity(name, capacity, output_energy)
-        self._minimum_load = check_minimum_load(name, minimum_load, output_energy)
+        self._operating_limits = OperatingLimits.from_energy(capacity=capacity, minimum_load=minimum_load)
 
     def get_output_energy(self) -> Energy:
         return self._output_energy
 
     def get_capacity(self) -> Energy | None:
-        return self._capacity
+        capacity = self._operating_limits.capacity
+        return capacity.energy if capacity is not None else None
 
     def get_minimum_load(self) -> Energy | None:
-        return self._minimum_load
+        minimum_load = self._operating_limits.minimum_load
+        return minimum_load.energy if minimum_load is not None else None
 
     def get_failures(self) -> list[EnergyFailure]:
-        return [
-            *capacity_failures(self._output_energy, self._capacity),
-            *minimum_load_failures(self._output_energy, self._minimum_load),
-        ]
+        return self._operating_limits.failures_for(self._output_energy)
 
     @abc.abstractmethod
     def get_input_energy_type(self) -> type[Energy]: ...
