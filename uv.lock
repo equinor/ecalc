@@ -270,11 +270,11 @@ wheels = [
 
 [[package]]
 name = "gprof2dot"
-version = "2025.4.14"
+version = "2026.12.5"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/bb/fd/cad13fa1f7a463a607176432c4affa33ea162f02f58cc36de1d40d3e6b48/gprof2dot-2025.4.14.tar.gz", hash = "sha256:35743e2d2ca027bf48fa7cba37021aaf4a27beeae1ae8e05a50b55f1f921a6ce", size = 39536, upload-time = "2025-04-14T07:21:45.76Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/9b/49/5e4c863c5bd04d8a0cdf797283fec93ed252915cbc166080e2009e9a48d6/gprof2dot-2026.12.5.tar.gz", hash = "sha256:905dcf9a69a7efd8ed2ee879db922eb27de20d61df7065983f1ee4111a1f6f1a", size = 3149998, upload-time = "2026-12-05T09:56:46.34Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/71/ed/89d760cb25279109b89eb52975a7b5479700d3114a2421ce735bfb2e7513/gprof2dot-2025.4.14-py3-none-any.whl", hash = "sha256:0742e4c0b4409a5e8777e739388a11e1ed3750be86895655312ea7c20bd0090e", size = 37555, upload-time = "2025-04-14T07:21:43.319Z" },
+    { url = "https://files.pythonhosted.org/packages/04/80/f2136a39a14e4255110f551aa8b83715761bbf2c0d95aad98e06bd9391e7/gprof2dot-2026.12.5-py3-none-any.whl", hash = "sha256:a9b82b5edaba8f1db554ec61d2819b82ffc0205a7f4602f547005f2a6848ba71", size = 34871, upload-time = "2026-12-05T09:56:45.328Z" },
 ]
 
 [[package]]
@@ -303,15 +303,15 @@ wheels = [
 
 [[package]]
 name = "jneqsim"
-version = "3.30.0"
+version = "3.31.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "jpype1" },
     { name = "pyyaml" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/12/b5/dd2835deb3c30b57e3cb57d6ddc0148ccb6e8d0948f269a3154f4f5d3cdd/jneqsim-3.30.0.tar.gz", hash = "sha256:c7ea43925a1517db0953a15fd247b0669c11e0c5f1ea4c80143c1afdeb044e77", size = 3040436, upload-time = "2026-11-27T03:09:41.579Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/a6/de/1a77273d38f2904286662dba14b5d82fd9c5231badcb4e86cba27c024743/jneqsim-3.31.0.tar.gz", hash = "sha256:c1c124656f4e6c4dfe83ef872c05e965929fcfdacfc47a54e84afa3a6ae462f3", size = 3082910, upload-time = "2026-12-12T03:10:17.955Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d5/6a/a63a5a3965d8d11c641a1c78a79ef39eea4460c9abe87596c3fa8a495c4d/jneqsim-3.30.0-py3-none-any.whl", hash = "sha256:255d0b5baddd93b738b4d8fcf27b55c9fba3b25c394990e9f6c71d3f1ba87470", size = 1071520, upload-time = "2026-11-27T03:09:40.227Z" },
+    { url = "https://files.pythonhosted.org/packages/cd/35/3fb9841bfed28db8e0a400dd2c13ca3e3556cd97e50fcd1b4744ed5a5a76/jneqsim-3.31.0-py3-none-any.whl", hash = "sha256:024c0091aec8294b66ecdb5dc2f24dea9c0e15bdce32fe661a6144de4ad82673", size = 1120600, upload-time = "2026-12-12T03:10:15.864Z" },
 ]
 
 [[package]]
@@ -975,15 +975,16 @@ wheels = [
 
 [[package]]
 name = "pytest-xdist"
-version = "3.8.0"
+version = "3.9.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "execnet" },
+    { name = "pluggy" },
     { name = "pytest" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/78/b4/439b179d1ff526791eb921115fca8e44e596a13efeda518b9d845a619450/pytest_xdist-3.8.0.tar.gz", hash = "sha256:7e578125ec9bc6050861aa93f2d59f1d8d085595d6551c2c90b6f4fad8d3a9f1", size = 88069, upload-time = "2025-07-01T13:30:59.346Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/c4/b3/4ffa3bf16345aa32a161d0cc68de837fb9a01824e37d855d6bedbe5ee57c/pytest_xdist-3.9.0.tar.gz", hash = "sha256:be6fc4abb8221993f209b7b10ff02a00c98c42b14cf891b917bd56910ac2d1c8", size = 95780, upload-time = "2026-12-11T10:54:03.92Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ca/31/d4e37e9e550c2b92a9cbc2e4d0b7420a27224968580b5a447f420847c975/pytest_xdist-3.8.0-py3-none-any.whl", hash = "sha256:202ca578cfeb7370784a8c33d6d05bc6e13b4f25b5053c30a152269fd10f0b88", size = 46396, upload-time = "2025-07-01T13:30:56.632Z" },
+    { url = "https://files.pythonhosted.org/packages/65/9e/9993bf7c539a34201a31328348358bab41816f938a448eb59f25b31a2f73/pytest_xdist-3.9.0-py3-none-any.whl", hash = "sha256:e382b84c0dbd00d6183b03ca2e10a1f39778e0fadc9f36a50096417bbb577186", size = 48406, upload-time = "2026-12-11T10:54:02.553Z" },
 ]
 
 [[package]]
