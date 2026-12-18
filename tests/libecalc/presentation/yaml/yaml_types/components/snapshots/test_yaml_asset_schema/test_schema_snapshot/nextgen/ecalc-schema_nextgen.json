@@ -2679,6 +2679,60 @@
             "title": "YamlProcessPipeline",
             "type": "object"
         },
+        "YamlProcessScenario": {
+            "additionalProperties": false,
+            "properties": {
+                "ACTIVE_WHEN": {
+                    "description": "Phases in TIMELINE.PHASES where the scenario is used. The scenario is active in a period when any of the phases is active. Exactly one scenario must be active in each period.",
+                    "items": {
+                        "$ref": "#/$defs/TimelinePhaseReference"
+                    },
+                    "minItems": 1,
+                    "title": "ACTIVE_WHEN",
+                    "type": "array"
+                },
+                "INACTIVE": {
+                    "anyOf": [
+                        {
+                            "items": {
+                                "$ref": "#/$defs/InstanceReference"
+                            },
+                            "type": "array"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "default": null,
+                    "description": "Targets that are off in this scenario. They get no stream and are not simulated, and are left out of the STREAM_DISTRIBUTION of the scenario.",
+                    "title": "INACTIVE"
+                },
+                "NAME": {
+                    "description": "Name of the scenario.",
+                    "title": "NAME",
+                    "type": "string"
+                },
+                "STREAM_DISTRIBUTION": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/YamlCommonStreamDistribution"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "default": null,
+                    "description": "How the inlet stream is distributed to the active targets in this scenario. Left out when all TARGETS are INACTIVE.",
+                    "title": "STREAM_DISTRIBUTION"
+                }
+            },
+            "required": [
+                "NAME",
+                "ACTIVE_WHEN"
+            ],
+            "title": "YamlProcessScenario",
+            "type": "object"
+        },
         "YamlProcessSimulation": {
             "additionalProperties": false,
             "properties": {
@@ -2700,23 +2754,49 @@
                     "title": "Name",
                     "type": "string"
                 },
-                "STREAM_DISTRIBUTION": {
-                    "discriminator": {
-                        "mapping": {
-                            "COMMON_STREAM": "#/$defs/YamlCommonStreamDistribution",
-                            "INDIVIDUAL_STREAMS": "#/$defs/YamlIndividualStreamDistribution"
-                        },
-                        "propertyName": "METHOD"
-                    },
-                    "oneOf": [
+                "SCENARIOS": {
+                    "anyOf": [
                         {
-                            "$ref": "#/$defs/YamlCommonStreamDistribution"
+                            "items": {
+                                "$ref": "#/$defs/YamlProcessScenario"
+                            },
+                            "minItems": 1,
+                            "type": "array"
                         },
                         {
-                            "$ref": "#/$defs/YamlIndividualStreamDistribution"
+                            "type": "null"
                         }
                     ],
-                    "title": "Stream Distribution"
+                    "default": null,
+                    "description": "Use instead of STREAM_DISTRIBUTION when trains are off or the stream is distributed differently in different phases. Each scenario has its own STREAM_DISTRIBUTION.",
+                    "title": "SCENARIOS"
+                },
+                "STREAM_DISTRIBUTION": {
+                    "anyOf": [
+                        {
+                            "discriminator": {
+                                "mapping": {
+                                    "COMMON_STREAM": "#/$defs/YamlCommonStreamDistribution",
+                                    "INDIVIDUAL_STREAMS": "#/$defs/YamlIndividualStreamDistribution"
+                                },
+                                "propertyName": "METHOD"
+                            },
+                            "oneOf": [
+                                {
+                                    "$ref": "#/$defs/YamlCommonStreamDistribution"
+                                },
+                                {
+                                    "$ref": "#/$defs/YamlIndividualStreamDistribution"
+                                }
+                            ]
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "default": null,
+                    "description": "How the inlet stream is distributed to the targets. Use either STREAM_DISTRIBUTION or SCENARIOS.",
+                    "title": "STREAM_DISTRIBUTION"
                 },
                 "TARGETS": {
                     "items": {
@@ -2729,7 +2809,6 @@
             "required": [
                 "NAME",
                 "TARGETS",
-                "STREAM_DISTRIBUTION",
                 "CONSTRAINTS"
             ],
             "title": "YamlProcessSimulation",

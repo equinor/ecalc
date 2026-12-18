@@ -3,6 +3,7 @@ from io import StringIO
 
 import pytest
 
+from libecalc.common.time_utils import Period
 from libecalc.ecalc_model.timeline_event import TimelineEventType
 from libecalc.ecalc_model.timeline_phase import TimelinePhaseType
 from libecalc.presentation.yaml.model_validation_exception import ModelValidationException
@@ -13,11 +14,13 @@ from libecalc.presentation.yaml.yaml_types.process.yaml_process_pipeline import 
     PipelineEventChangeType,
     YamlPipelineChange,
 )
+from libecalc.presentation.yaml.yaml_types.process.yaml_process_simulation import YamlProcessScenario
 from libecalc.testing.process_builders import (
     YamlCommonStreamDistributionBuilder,
     YamlCompressorModelChartBuilder,
     YamlDefinitionsBuilder,
     YamlProcessPipelineBuilder,
+    YamlProcessScenarioBuilder,
     YamlProcessSimulationBuilder,
     compressors_in,
     shaft_for,
@@ -31,6 +34,7 @@ def _model_stream(
     timeline_events: dict[str, dict] = REBUNDLE_EVENT,
     timeline_phases: dict[str, dict] | None = None,
     variables: dict[str, dict] | None = None,
+    scenarios: list[YamlProcessScenario] | None = None,
 ) -> ResourceStream:
     rebundle = YamlPipelineChange(
         type=PipelineEventAction.CHANGE,
@@ -46,12 +50,14 @@ def _model_stream(
         .with_changes([rebundle])
         .validate()
     )
-    simulation = (
-        YamlProcessSimulationBuilder()
-        .with_name("my_sim")
-        .with_pipeline(pipeline)
-        .with_stream_distribution(YamlCommonStreamDistributionBuilder().with_test_data(pipeline.name).validate())
-    ).validate()
+    simulation_builder = YamlProcessSimulationBuilder().with_name("my_sim").with_pipeline(pipeline)
+    if scenarios is None:
+        simulation_builder.with_stream_distribution(
+            YamlCommonStreamDistributionBuilder().with_test_data(pipeline.name).validate()
+        )
+    else:
+        simulation_builder.with_scenarios(scenarios)
+    simulation = simulation_builder.validate()
     asset = (
         YamlAssetBuilder()
         .with_start("2019-01-01")
@@ -125,3 +131,42 @@ def test_timeline_phase_without_reference_fails(yaml_model_factory, when):
 
     with pytest.raises(ModelValidationException, match="WHEN must reference a time series or variable"):
         model.validate_for_run()
+
+
+def test_scenario_phases_are_evaluated_with_the_model_variables(yaml_model_factory):
+    maintenance = YamlProcessScenarioBuilder().with_test_data("train_1").with_name("maintenance")
+    production = YamlProcessScenarioBuilder().with_test_data("train_1").with_name("production")
+    model = yaml_model_factory(
+        configuration=_model_stream(
+            timeline_phases={
+                "maintenance": {"TYPE": "PRODUCTION", "WHEN": "$var.MAINTENANCE"},
+                "production": {"TYPE": "PRODUCTION", "WHEN": "$var.MAINTENANCE < 1"},
+            },
+            variables={
+                "MAINTENANCE": {
+                    "2019-01-01": {"VALUE": 0},
+                    "2021-01-01": {"VALUE": 1},
+                    "2022-01-01": {"VALUE": 0},
+                }
+            },
+            scenarios=[
+                maintenance.with_active_when(["maintenance"]).validate(),
+                production.with_active_when(["production"]).validate(),
+            ],
+        ),
+        resources={},
+        nextgen=True,
+    )
+
+    _, [simulation] = model.get_process_simulations()
+
+    assert {scenario.name: scenario.periods for scenario in simulation.scenarios} == {
+        "maintenance": [
+            Period(datetime(2021, 1, 1), datetime(2021, 6, 1)),
+            Period(datetime(2021, 6, 1), datetime(2022, 1, 1)),
+        ],
+        "production": [
+            Period(datetime(2019, 1, 1), datetime(2021, 1, 1)),
+            Period(datetime(2022, 1, 1), datetime(2024, 1, 1)),
+        ],
+    }
