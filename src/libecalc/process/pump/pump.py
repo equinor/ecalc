@@ -16,6 +16,9 @@ The operational head is the required head bounded by the chart at the operating 
   (``pressure_shortfall_bara``). ``failure_status`` compares the required head with the maximum
   head, so it flags the result as infeasible.
 
+A pump with no rate does not run. Its operational discharge and outlet pressures are the suction
+pressure, with no choke pressure drop and no shortfall, whatever the requested outlet pressure.
+
 The result exposes both the requested outlet pressure and the operational discharge pressure so a
 caller can tell these regimes apart. The rate itself is never capped - only the head is. A rate
 above the chart's own maximum rate is flagged separately, via
@@ -63,7 +66,8 @@ class PumpEvaluationResult:
         specific_shaft_work_joule_per_kg: Shaft work per unit mass at the operating point [J/kg],
             ``None`` when not running.
         required_head_joule_per_kg: Head implied by the suction and requested outlet pressures,
-            ``(p_out - p_s) / rho`` [J/kg].
+            ``(p_out - p_s) / rho`` [J/kg], negative when the requested outlet pressure is below the
+            suction pressure. For a pump that is not running, the head a running pump would need.
         operational_head_joule_per_kg: Head the pump runs at [J/kg]: the required head, raised to
             the chart's minimum head or lowered to its maximum head at the operating rate. Zero
             when not running.
@@ -71,7 +75,8 @@ class PumpEvaluationResult:
             [m3/h], i.e. the requested rate raised to the minimum flow when recirculating.
         recirculation_rate_m3_per_hour: Internal recirculation [m3/h] to maintain the minimum flow
             = operational rate minus requested rate; zero when not recirculating.
-        requested_outlet_pressure_bara: Pressure requested downstream of the choke [bara].
+        requested_outlet_pressure_bara: Pressure requested downstream of the choke [bara], as given. Above
+            0 for a running pump; a pump that is not running takes any value.
         operational_discharge_pressure_bara: Pressure at the pump discharge, upstream of the choke
             [bara], from the operational head. Above the requested outlet pressure when the
             required head is below the chart's minimum head (see ``choke_pressure_drop_bara``),
@@ -104,13 +109,19 @@ class PumpEvaluationResult:
         return self.failure_status == PumpFailureStatus.NO_FAILURE
 
     @property
+    def is_running(self) -> bool:
+        return self.inlet_stream.volumetric_rate_m3_per_hour > 0
+
+    @property
     def operational_outlet_pressure_bara(self) -> float:
         """Pressure downstream of a choke that drops the whole ``choke_pressure_drop_bara`` [bara].
 
-        The requested outlet pressure, or the operational discharge pressure when that is lower. In a
-        pump problem without a choke, the pressure downstream of the pump is the operational discharge
-        pressure.
+        The requested outlet pressure, or the operational discharge pressure when that is lower. A pump that is
+        not running has its outlet at the operational discharge pressure, which is the suction pressure. In a pump
+        problem without a choke, the pressure downstream of the pump is the operational discharge pressure.
         """
+        if not self.is_running:
+            return self.operational_discharge_pressure_bara
         return min(self.operational_discharge_pressure_bara, self.requested_outlet_pressure_bara)
 
     @property
@@ -119,8 +130,11 @@ class PumpEvaluationResult:
 
         Operational discharge pressure minus requested outlet pressure (>= 0). A running pump has a
         choke pressure drop when the required head is below the chart's minimum head at the
-        operating rate. In a pump problem without a choke, nothing drops it.
+        operating rate. A pump that is not running has none. In a pump problem without a choke,
+        nothing drops it.
         """
+        if not self.is_running:
+            return 0.0
         return max(0.0, self.operational_discharge_pressure_bara - self.requested_outlet_pressure_bara)
 
     @property
@@ -129,9 +143,10 @@ class PumpEvaluationResult:
 
         Requested outlet pressure minus operational discharge pressure (>= 0). A running pump has a
         shortfall when the required head is above the chart's maximum head at the operating rate. A
-        pump that is not running has its operational discharge pressure at the suction pressure, so
-        the shortfall is the requested outlet pressure minus the suction pressure.
+        pump that is not running has none.
         """
+        if not self.is_running:
+            return 0.0
         return max(0.0, self.requested_outlet_pressure_bara - self.operational_discharge_pressure_bara)
 
 
@@ -201,11 +216,10 @@ class Pump(LiquidProcessUnit):
 
         A required head above the chart's maximum head, or a rate above the chart's maximum rate,
         gives a power value and is flagged via ``failure_status``. A non-positive rate means the pump
-        is not running: power and operational head are zero, the operational discharge pressure
-        equals the suction pressure, and the result is valid.
+        is not running: power and operational head are zero, the operational discharge and outlet
+        pressures equal the suction pressure, and the result is valid for any requested outlet
+        pressure. A running pump needs a requested outlet pressure above 0.
         """
-        self._validate_requested_outlet_pressure(requested_outlet_pressure_bara)
-
         density = inlet_stream.density_kg_per_m3
         rate_m3_per_hour = inlet_stream.volumetric_rate_m3_per_hour
 
@@ -216,9 +230,6 @@ class Pump(LiquidProcessUnit):
         )
 
         if rate_m3_per_hour <= 0:
-            # Pump not running: no head, so the operational discharge pressure equals the suction
-            # pressure. The required head is the head the requested outlet pressure would need from
-            # a running pump.
             return PumpEvaluationResult(
                 inlet_stream=inlet_stream,
                 shaft_power_mw=0.0,
@@ -234,6 +245,8 @@ class Pump(LiquidProcessUnit):
                 failure_status=PumpFailureStatus.NO_FAILURE,
                 process_unit_id=self._id,
             )
+
+        self._validate_requested_outlet_pressure(requested_outlet_pressure_bara)
 
         # Recirculation (internal): clamp the operating rate up to the largest binding minimum
         # flow - the user-defined vertical line and the chart's minimum-flow line at the required
