@@ -732,6 +732,23 @@ class YamlNextgenAsset(YamlAssetCommon):
         return self
 
     @model_validator(mode="after")
+    def validate_one_shaft_per_driver(self):
+        if self.energy_network is None:
+            return self
+
+        shafts_by_driver: dict[str, list[ShaftReference]] = defaultdict(list)
+        for unit in self.energy_network.units:
+            if isinstance(unit, YamlDriveTrain):
+                shafts_by_driver[unit.input].append(unit.shaft)
+
+        for driver, shafts in shafts_by_driver.items():
+            if len(shafts) > 1:
+                raise ValueError(
+                    f"'{driver}' drives several shafts: {', '.join(shafts)}. A driver can only drive one shaft."
+                )
+        return self
+
+    @model_validator(mode="after")
     def validate_driven_shafts(self):
         """
         A DRIVE_TRAIN's demand is the shaft power of the compressors or the pump on its shaft, taken from their
