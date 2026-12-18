@@ -39,9 +39,10 @@ def _pipeline(name: str, *compressors: str) -> YamlProcessPipeline:
 
 
 def _drive_train_network(*shafts: str) -> YamlEnergyNetwork:
-    builder = YamlEnergyNetworkBuilder().with_test_data().with_gas_turbine("turbine", "fuel_gas", TURBINE_MODEL)
+    builder = YamlEnergyNetworkBuilder().with_test_data()
     for shaft in shafts:
-        builder.with_drive_train(input="turbine", shaft=shaft)
+        builder.with_gas_turbine(f"{shaft}_turbine", "fuel_gas", TURBINE_MODEL)
+        builder.with_drive_train(input=f"{shaft}_turbine", shaft=shaft)
     return builder.validate()
 
 
@@ -197,6 +198,26 @@ def test_rejects_same_shaft_in_multiple_drive_trains(energy_network_builder_fact
             YamlAssetBuilder()
             .with_end("2025-01-01")
             .with_shafts([YamlShaft(name="common_shaft")])
+            .with_energy_network(energy_network)
+            .validate()
+        )
+
+
+def test_one_driver_cannot_drive_several_shafts():
+    energy_network = (
+        YamlEnergyNetworkBuilder()
+        .with_test_data()
+        .with_gas_turbine(name="turbine", input="fuel_gas", model=TURBINE_MODEL)
+        .with_drive_train(input="turbine", shaft="export_shaft")
+        .with_drive_train(input="turbine", shaft="injection_shaft")
+        .validate()
+    )
+
+    with pytest.raises(ValidationError, match="'turbine' drives several shafts: export_shaft, injection_shaft"):
+        (
+            YamlAssetBuilder()
+            .with_end("2025-01-01")
+            .with_shafts([YamlShaft(name="export_shaft"), YamlShaft(name="injection_shaft")])
             .with_energy_network(energy_network)
             .validate()
         )

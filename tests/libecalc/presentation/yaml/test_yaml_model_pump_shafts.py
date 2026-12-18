@@ -138,7 +138,7 @@ def _electrical_power_mw_by_motor(model: YamlModel, shaft_power_mw: dict[Equipme
     "rate_fractions, motor_by_pump",
     [
         pytest.param([1, 0], {PUMP_A: "motor_a", PUMP_B: "motor_b"}, id="running and stopped pump"),
-        pytest.param([0.5, 0.5], {PUMP_A: "motor", PUMP_B: "motor"}, id="one motor for two pumps"),
+        pytest.param([0.5, 0.5], {PUMP_A: "motor_a", PUMP_B: "motor_b"}, id="two pumps sharing the flow"),
     ],
 )
 def test_motor_delivers_the_shaft_power_of_its_pumps(yaml_model_factory, rate_fractions, motor_by_pump):
