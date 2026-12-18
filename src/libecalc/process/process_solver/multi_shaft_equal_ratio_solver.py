@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
+from libecalc.common.errors.ecalc_validation_error import EcalcValidationException
 from libecalc.process.fluid_stream.fluid_stream import FluidStream
 from libecalc.process.process_solver.configuration import Configuration
 from libecalc.process.process_solver.float_constraint import FloatConstraint
@@ -20,6 +21,9 @@ class MultiShaftEqualRatioSolver(PipelineSolver):
 
     def __init__(self, pipeline_sections: Sequence[PipelineSection]) -> None:
         self._pipeline_sections = list(pipeline_sections)
+        shaft_ids = [section.get_shaft_configuration_handler_id() for section in self._pipeline_sections]
+        if len(shaft_ids) != len(set(shaft_ids)):
+            raise EcalcValidationException("Equal-ratio targets require each pipeline section to have its own shaft.")
         self._solver = MultiShaftSolver(list(pipeline_sections))
 
     def find_solution(

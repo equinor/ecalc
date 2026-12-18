@@ -1,6 +1,7 @@
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from libecalc.common.errors.ecalc_validation_error import EcalcValidationException
+from libecalc.ecalc_model.equipment.equipment_id import EquipmentId
 from libecalc.ecalc_model.process.process_units import (
     TimeSeriesCompressorProcessUnit,
     TimeSeriesMixerProcessUnit,
@@ -19,12 +20,43 @@ _PRESSURE_CONTROL_REQUIRES_ANTI_SURGE = {
 class MappedSectionValidator:
     """Validates section strategies and unit composition. Operates on process sections only."""
 
-    def validate(self, sections: Sequence[MappedSection]) -> None:
+    def validate(
+        self,
+        sections: Sequence[MappedSection],
+        shaft_by_compressor: Mapping[EquipmentId, EquipmentId],
+    ) -> None:
         for s in sections:
             self._validate_section_has_compressor(s)
             self._validate_strategy_compatibility(s)
             self._validate_anti_surge_vs_compressors(s)
             self._validate_common_asv_units(s)
+        self._validate_one_shaft_per_section(sections, shaft_by_compressor)
+
+    def _validate_one_shaft_per_section(
+        self,
+        sections: Sequence[MappedSection],
+        shaft_by_compressor: Mapping[EquipmentId, EquipmentId],
+    ) -> None:
+        shafts_in_order: list[EquipmentId] = []
+        for s in sections:
+            section_shafts = {
+                shaft_by_compressor[u.compressor_equipment_id]
+                for u in s.process_units
+                if isinstance(u, TimeSeriesCompressorProcessUnit)
+            }
+            if len(section_shafts) > 1:
+                raise EcalcValidationException(
+                    f"Compressors on different shafts cannot share a section, "
+                    f"add a constraint between them. See {self._section_location(s)}."
+                )
+            shaft = next(iter(section_shafts), None)
+            if shaft is not None and shaft in shafts_in_order[:-1]:
+                raise EcalcValidationException(
+                    f"Shaft '{shaft}' is used in separate parts of the pipeline. "
+                    "Compressors on the same shaft must be next to each other."
+                )
+            if shaft is not None and (not shafts_in_order or shafts_in_order[-1] != shaft):
+                shafts_in_order.append(shaft)
 
     @staticmethod
     def _validate_strategy_compatibility(s: MappedSection) -> None:
