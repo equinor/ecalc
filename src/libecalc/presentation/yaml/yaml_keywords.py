@@ -165,6 +165,7 @@ class EcalcYamlKeywords:
     consumer_chart_head_unit_kj_per_kg = "KJ_PER_KG"
     consumer_chart_head_unit_joule_per_kg = "JOULE_PER_KG"
     consumer_chart_head_unit_m = "M"
+    consumer_chart_head_unit_meter = "METER"
     consumer_chart_efficiency_unit_factor = "FRACTION"
     consumer_chart_efficiency_unit_percentage = "PERCENTAGE"
 

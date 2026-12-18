@@ -1,0 +1,24 @@
+{
+  "entries": [
+    {
+      "kind": "changed",
+      "path": [
+        "DEFINITIONS",
+        "COMPRESSOR_MODELS",
+        "CHART",
+        "UNITS"
+      ],
+      "description": "Required, with no defaults for RATE, HEAD and EFFICIENCY. HEAD: M is renamed METER. In existing charts, add any that are missing with the former defaults: RATE: AM3_PER_HOUR, HEAD: METER, EFFICIENCY: PERCENTAGE."
+    },
+    {
+      "kind": "changed",
+      "path": [
+        "DEFINITIONS",
+        "PUMP_MODELS",
+        "CHART",
+        "UNITS"
+      ],
+      "description": "Required, with no defaults for RATE, HEAD and EFFICIENCY. HEAD: M is renamed METER. In existing charts, add any that are missing with the former defaults: RATE: AM3_PER_HOUR, HEAD: METER, EFFICIENCY: PERCENTAGE."
+    }
+  ]
+}

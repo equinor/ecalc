@@ -104,7 +104,12 @@ Validation error
 
     def test_read_pump_chart_files_without_facility_inputs(self, yaml_asset_configuration_service_factory):
         def pump_model_from_file(file: str) -> YamlPumpModel:
-            chart = YamlPumpChartBuilder().with_curves(YamlFileBuilder().with_file(file).validate()).validate()
+            chart = (
+                YamlPumpChartBuilder()
+                .with_test_data()
+                .with_curves(YamlFileBuilder().with_file(file).validate())
+                .validate()
+            )
             return YamlPumpModelBuilder().with_chart(chart).validate()
 
         asset = (

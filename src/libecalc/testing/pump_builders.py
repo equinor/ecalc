@@ -3,11 +3,11 @@ from typing import Self
 from libecalc.common.utils.rates import RateType
 from libecalc.presentation.yaml.yaml_types.components.yaml_expression_type import YamlExpressionType
 from libecalc.presentation.yaml.yaml_types.models.yaml_compressor_chart import (
+    YamlChartHeadUnits,
+    YamlChartUnits,
     YamlCurve,
     YamlEfficiencyUnits,
-    YamlHeadUnits,
     YamlRateUnits,
-    YamlUnits,
 )
 from libecalc.presentation.yaml.yaml_types.process.yaml_process_references import DefinitionReference, InstanceReference
 from libecalc.presentation.yaml.yaml_types.process.yaml_process_units import YamlPressureDropperDefinition
@@ -103,7 +103,7 @@ class YamlPumpChartBuilder(Builder[YamlPumpChart]):
         self.curves = curves
         return self
 
-    def with_units(self, units: YamlUnits) -> Self:
+    def with_units(self, units: YamlChartUnits) -> Self:
         self.units = units
         return self
 
@@ -117,9 +117,9 @@ class YamlPumpChartBuilder(Builder[YamlPumpChart]):
     def with_chart_curves(self, curves: list[ChartCurve]) -> Self:
         """The curves, with the units a chart curve has."""
         self.curves = [YamlPumpCurveBuilder().with_chart_curve(curve).validate() for curve in curves]
-        self.units = YamlUnits(
+        self.units = YamlChartUnits(
             rate=YamlRateUnits.AM3_PER_HOUR,
-            head=YamlHeadUnits.JOULE_PER_KG,
+            head=YamlChartHeadUnits.JOULE_PER_KG,
             efficiency=YamlEfficiencyUnits.FRACTION,
         )
         return self

@@ -18,7 +18,12 @@ from libecalc.presentation.yaml.mappers.utils import (
     convert_rate_to_am3_per_hour,
 )
 from libecalc.presentation.yaml.yaml_keywords import EcalcYamlKeywords
-from libecalc.presentation.yaml.yaml_types.models.yaml_compressor_chart import YamlCurve, YamlEfficiencyUnits, YamlUnits
+from libecalc.presentation.yaml.yaml_types.models.yaml_compressor_chart import (
+    YamlChartUnits,
+    YamlCurve,
+    YamlEfficiencyUnits,
+    YamlUnits,
+)
 from libecalc.process.chart import ChartCurve
 from libecalc.process.chart.base import (
     ChartCurveEfficiencyOutOfRangeError,
@@ -39,7 +44,7 @@ class ChartCurveInput:
     rate: list[float]
     head: list[float]
     efficiency: list[float]
-    units: YamlUnits
+    units: YamlUnits | YamlChartUnits
     file_rows: list[int] | None
     show_speed: bool
 
@@ -120,7 +125,7 @@ def _create_curve(curve: ChartCurveInput) -> ChartCurve:
 
 
 def user_defined_chart_from_resource(
-    resource: Resource, units: YamlUnits, is_single_speed: bool, control_margin: float | None = None
+    resource: Resource, units: YamlUnits | YamlChartUnits, is_single_speed: bool, control_margin: float | None = None
 ) -> UserDefinedChartData:
     if is_single_speed:
         try:
@@ -205,7 +210,7 @@ def user_defined_chart_from_resource(
 
 def user_defined_chart_from_yaml_curves(
     curves: list[YamlCurve],
-    units: YamlUnits,
+    units: YamlUnits | YamlChartUnits,
     control_margin: float | None = None,
 ) -> UserDefinedChartData:
     return UserDefinedChartData(

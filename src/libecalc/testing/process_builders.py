@@ -6,11 +6,11 @@ from libecalc.ecalc_model.timeline_phase import TimelinePhaseType
 from libecalc.presentation.yaml.yaml_types.components.yaml_asset import YamlDefinitions, YamlPerformanceCurveDefinition
 from libecalc.presentation.yaml.yaml_types.components.yaml_expression_type import YamlExpressionType
 from libecalc.presentation.yaml.yaml_types.models.yaml_compressor_chart import (
+    YamlChartHeadUnits,
+    YamlChartUnits,
     YamlCurve,
     YamlEfficiencyUnits,
-    YamlHeadUnits,
     YamlRateUnits,
-    YamlUnits,
 )
 from libecalc.presentation.yaml.yaml_types.models.yaml_compressor_stages import YamlControlMarginUnits
 from libecalc.presentation.yaml.yaml_types.models.yaml_fluid import (
@@ -115,15 +115,15 @@ class YamlCompressorChartBuilder(Builder[YamlCompressorChart]):
         self.curves = curves
         return self
 
-    def with_units(self, units: YamlUnits) -> Self:
+    def with_units(self, units: YamlChartUnits) -> Self:
         self.units = units
         return self
 
     def with_test_data(self) -> Self:
         self.curves = [YamlCurveBuilder().with_test_data().validate()]
-        self.units = YamlUnits(
+        self.units = YamlChartUnits(
             rate=YamlRateUnits.AM3_PER_HOUR,
-            head=YamlHeadUnits.M,
+            head=YamlChartHeadUnits.METER,
             efficiency=YamlEfficiencyUnits.FRACTION,
         )
         return self
