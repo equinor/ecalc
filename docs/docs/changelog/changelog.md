@@ -1,5 +1,12 @@
 # Changelog
 
+## [15.17.0](https://github.com/equinor/ecalc/compare/v15.16.0...v15.17.0) (2026-12-21)
+
+
+### Features
+
+* add SCENARIOS to process simulations ([#2022](https://github.com/equinor/ecalc/issues/2022)) ([767d1a6](https://github.com/equinor/ecalc/commit/767d1a6f53876c984f6026f806d219878ebcf86b))
+
 ## [15.16.0](https://github.com/equinor/ecalc/compare/v15.15.0...v15.16.0) (2026-12-21)
 
 
