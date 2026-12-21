@@ -1,3 +1,4 @@
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -41,6 +42,25 @@ def test_nextgen_example_runs(nextgen_model):
     assert len(simulations) == 1
     assert len(nextgen_model.get_shafts()) == 4
     assert len(nextgen_model.get_compressors()) == 10
+
+
+def test_nextgen_example_shuts_down_export_train_4_when_the_gas_production_is_low(nextgen_model):
+    pipelines, [simulation] = nextgen_model.get_process_simulations()
+    pipeline_names = {pipeline.get_id(): pipeline.get_name() for pipeline in pipelines}
+
+    all_trains, export_train_4_shut_down = simulation.scenarios
+
+    # The gas production drops below the high gas rate limit in 2033.
+    assert (all_trains.periods[0].start, all_trains.periods[-1].end) == (datetime(2020, 1, 1), datetime(2033, 1, 1))
+    assert (export_train_4_shut_down.periods[0].start, export_train_4_shut_down.periods[-1].end) == (
+        datetime(2033, 1, 1),
+        datetime(2052, 1, 1),
+    )
+    assert all(
+        pipeline_names[pipeline_id] != "export_train_4"
+        for setting in export_train_4_shut_down.stream_distribution.settings
+        for pipeline_id in setting.rate_fractions
+    )
 
 
 def test_nextgen_example_pumps_are_valid_in_every_period(nextgen_model):

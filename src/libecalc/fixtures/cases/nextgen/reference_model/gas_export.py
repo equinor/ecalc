@@ -1,3 +1,5 @@
+from dataclasses import dataclass
+
 from libecalc.common.utils.rates import RateType
 from libecalc.presentation.yaml.yaml_types.components.yaml_expression_type import YamlExpressionType
 from libecalc.presentation.yaml.yaml_types.energy.yaml_energy_network import YamlCombustionEngineModelChange
@@ -6,15 +8,22 @@ from libecalc.presentation.yaml.yaml_types.process.yaml_process_pipeline import 
     PipelineEventChangeType,
     YamlPipelineChange,
 )
-from libecalc.presentation.yaml.yaml_types.process.yaml_process_simulation import YamlProcessConstraint
-from libecalc.presentation.yaml.yaml_types.process.yaml_stream_distribution import YamlCommonStreamSetting
-from libecalc.presentation.yaml.yaml_types.streams.yaml_inlet_stream import YamlStreamRateUnit
+from libecalc.presentation.yaml.yaml_types.process.yaml_process_simulation import (
+    YamlProcessConstraint,
+    YamlProcessScenario,
+)
+from libecalc.presentation.yaml.yaml_types.process.yaml_stream_distribution import (
+    YamlCommonStreamDistribution,
+    YamlCommonStreamSetting,
+)
+from libecalc.presentation.yaml.yaml_types.streams.yaml_inlet_stream import YamlInletStream, YamlStreamRateUnit
 from libecalc.process.process_solver.anti_surge.anti_surge_strategy import AntiSurgeType
 from libecalc.testing.process_builders import (
     YamlCommonStreamDistributionBuilder,
     YamlInletStreamBuilder,
     YamlInletStreamRateBuilder,
     YamlPredefinedFluidDefinitionBuilder,
+    YamlProcessScenarioBuilder,
     YamlProcessSimulationBuilder,
 )
 
@@ -39,6 +48,12 @@ TRAINS = ["export_train_1", "export_train_2", "export_train_3", "export_train_4"
 STAGE_MODELS = [STAGE1_MODEL, STAGE2_MODEL]
 UPGRADED_STAGE_MODELS = [UPGRADED_STAGE1_MODEL, UPGRADED_STAGE2_MODEL]
 EXPORT_PRESSURE = 200.0
+
+
+@dataclass(frozen=True)
+class ExportPhases:
+    all_trains: str
+    last_train_shut_down: str
 
 
 def export_definitions(with_upgraded_models: bool = False) -> Contribution:
@@ -68,11 +83,41 @@ def even_rate_fractions(trains: list[str]) -> list[dict[str, YamlExpressionType]
     return settings
 
 
+def _stream_distribution(inlet_stream: YamlInletStream, trains: list[str]) -> YamlCommonStreamDistribution:
+    return (
+        YamlCommonStreamDistributionBuilder()
+        .with_inlet_stream(inlet_stream)
+        .with_settings([YamlCommonStreamSetting(rate_fractions=fractions) for fractions in even_rate_fractions(trains)])
+        .validate()
+    )
+
+
+def _scenarios(inlet_stream: YamlInletStream, trains: list[str], phases: ExportPhases) -> list[YamlProcessScenario]:
+    last_train = trains[-1]
+    all_trains = (
+        YamlProcessScenarioBuilder()
+        .with_name("all_trains")
+        .with_active_when([phases.all_trains])
+        .with_stream_distribution(_stream_distribution(inlet_stream, trains))
+        .validate()
+    )
+    last_train_shut_down = (
+        YamlProcessScenarioBuilder()
+        .with_name(f"{last_train}_shut_down")
+        .with_active_when([phases.last_train_shut_down])
+        .with_inactive([last_train])
+        .with_stream_distribution(_stream_distribution(inlet_stream, trains[:-1]))
+        .validate()
+    )
+    return [all_trains, last_train_shut_down]
+
+
 def export_simulation(
     trains: list[str],
     rate_variable: str,
     sidestream_compressor: str | None = None,
     export_pressure: float = EXPORT_PRESSURE,
+    phases: ExportPhases | None = None,
 ) -> Contribution:
     """A common gas inlet stream shared between the trains. The sidestream compressor sets the sidestream pressure."""
     inlet_stream = (
@@ -89,12 +134,6 @@ def export_simulation(
             .with_condition(1)
             .validate()
         )
-        .validate()
-    )
-    stream_distribution = (
-        YamlCommonStreamDistributionBuilder()
-        .with_inlet_stream(inlet_stream)
-        .with_settings([YamlCommonStreamSetting(rate_fractions=fractions) for fractions in even_rate_fractions(trains)])
         .validate()
     )
     builder = YamlProcessSimulationBuilder().with_name("main_export_simulation")
@@ -117,9 +156,11 @@ def export_simulation(
             )
         )
         builder = builder.with_target(train).with_constraint(train, constraints)
-    return Contribution(
-        process_simulations=[builder.with_stream_distribution(stream_distribution).validate()],
-    )
+    if phases is None:
+        builder = builder.with_stream_distribution(_stream_distribution(inlet_stream, trains))
+    else:
+        builder = builder.with_scenarios(_scenarios(inlet_stream, trains, phases))
+    return Contribution(process_simulations=[builder.validate()])
 
 
 def _rebundle_changes(train: str, event: str) -> list[YamlPipelineChange]:
@@ -141,11 +182,12 @@ def gas_export(
     rate_variable: str = GAS_EXPORT_RATE,
     turbine_changes: list[YamlCombustionEngineModelChange] | None = None,
     compressor_rebundle_event: str | None = None,
+    phases: ExportPhases | None = None,
 ) -> Contribution:
     """Four export trains in a process simulation: two driven by gas turbines and two by electrical motors.
 
     Train 1 takes a sidestream after its first compressor. The turbine changes and the compressor rebundle
-    refer to timeline events the rest of the model must define.
+    refer to timeline events, and the phases to timeline phases, that the rest of the model must define.
     """
     first_train_changes = (
         _rebundle_changes(TRAINS[0], compressor_rebundle_event) if compressor_rebundle_event is not None else None
@@ -190,6 +232,8 @@ def gas_export(
                 aliases=["Export train 4, stage 1", "Export train 4, stage 2"],
                 mechanical_efficiencies=[0.95, 0.93],
             ),
-            export_simulation(TRAINS, rate_variable, sidestream_compressor=compressor_name(TRAINS[0], 1)),
+            export_simulation(
+                TRAINS, rate_variable, sidestream_compressor=compressor_name(TRAINS[0], 1), phases=phases
+            ),
         ]
     )
