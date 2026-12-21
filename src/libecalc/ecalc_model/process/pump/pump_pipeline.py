@@ -44,6 +44,7 @@ class PumpPipelineEvent:
     change_to: TimeSeriesProcessUnit
     change_type: PumpPipelineEventChangeType
     change_time: datetime.datetime
+    timeline_event_reference: str
 
 
 class PumpPipeline(Entity[ProcessPipelineId]):

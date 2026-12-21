@@ -466,6 +466,7 @@ def test_rebundle_changes_the_pump_model_and_keeps_the_process_unit_and_equipmen
     assert event.change_to.get_id() == pump_unit.get_id()
     assert event.change_to.pump_equipment_id == pump_unit.pump_equipment_id
     assert event.change_to.minimum_flow_rate_m3_per_hour == 500
+    assert event.timeline_event_reference == "event"
     # The rebundled chart has two speed curves, unlike the pipeline's single-speed default, proving the model changed.
     assert len(event.change_to.pump_chart.get_original_curves()) == 2
     assert len(pump_unit.pump_chart.get_original_curves()) == 1

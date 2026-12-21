@@ -221,6 +221,7 @@ class PumpSimulationMapper:
                     change_to=change_to_unit,
                     change_type=PumpPipelineEventChangeType(yaml_change.change_type.value),
                     change_time=timeline_event.from_when,
+                    timeline_event_reference=timeline_event.reference,
                 )
             )
 
