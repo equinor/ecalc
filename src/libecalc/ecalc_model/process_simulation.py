@@ -46,6 +46,24 @@ class IndividualStreamDistributionConfig:
 
 
 @value_object
+class ProcessScenario:
+    name: str
+    periods: list[Period]
+    stream_distribution: CommonStreamDistributionConfig | IndividualStreamDistributionConfig | None
+
+    def get_inlet_streams(self) -> list[TimeSeriesStream]:
+        match self.stream_distribution:
+            case CommonStreamDistributionConfig():
+                return [self.stream_distribution.inlet_stream]
+            case IndividualStreamDistributionConfig():
+                return self.stream_distribution.inlet_streams
+            case None:
+                return []
+            case _:
+                assert_never(self.stream_distribution)
+
+
+@value_object
 class PressureControlConfig:  # Spec
     type: PressureControlType
 
@@ -142,7 +160,7 @@ class ProcessSimulation(Entity[ProcessSimulationId]):  # process_model?
     def __init__(
         self,
         name: str,
-        stream_distribution: CommonStreamDistributionConfig | IndividualStreamDistributionConfig,
+        scenarios: list[ProcessScenario],
         process_problems: list[ProcessProblem],
         process_periods: list[Period],
         process_simulation_id: ProcessSimulationId | None = None,
@@ -159,7 +177,7 @@ class ProcessSimulation(Entity[ProcessSimulationId]):  # process_model?
         | None = None,
     ):
         self._name = name
-        self.stream_distribution = stream_distribution
+        self.scenarios = scenarios
         self.process_problems = process_problems
         self.process_periods = process_periods
         self.process_configurations = process_configurations
@@ -184,10 +202,4 @@ class ProcessSimulation(Entity[ProcessSimulationId]):  # process_model?
         return ProcessSimulationId(ecalc_id_generator())
 
     def get_inlet_streams(self) -> list[TimeSeriesStream]:
-        match self.stream_distribution:
-            case CommonStreamDistributionConfig():
-                return [self.stream_distribution.inlet_stream]
-            case IndividualStreamDistributionConfig():
-                return self.stream_distribution.inlet_streams
-            case _:
-                assert_never(self.stream_distribution)
+        return [inlet_stream for scenario in self.scenarios for inlet_stream in scenario.get_inlet_streams()]

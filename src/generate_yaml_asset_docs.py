@@ -70,6 +70,7 @@ from libecalc.testing.process_builders import (
     YamlPredefinedFluidDefinitionBuilder,
     YamlPressureDropperBuilder,
     YamlProcessPipelineBuilder,
+    YamlProcessScenarioBuilder,
     YamlProcessSimulationBuilder,
     YamlSplitterBuilder,
     YamlTemperatureSetterBuilder,
@@ -270,6 +271,10 @@ EXAMPLES: list[Example] = [
     Example(
         "PROCESS_SIMULATIONS.STREAM_DISTRIBUTION.INDIVIDUAL_STREAMS",
         lambda: YamlIndividualStreamDistributionBuilder().with_test_data().validate(),
+    ),
+    Example(
+        "PROCESS_SIMULATIONS.SCENARIOS",
+        lambda: YamlProcessScenarioBuilder().with_test_data().validate(),
     ),
     # --- TIMELINE ---
     Example(

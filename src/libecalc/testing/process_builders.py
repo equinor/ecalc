@@ -32,6 +32,7 @@ from libecalc.presentation.yaml.yaml_types.process.yaml_process_pipeline import 
 from libecalc.presentation.yaml.yaml_types.process.yaml_process_references import DefinitionReference, InstanceReference
 from libecalc.presentation.yaml.yaml_types.process.yaml_process_simulation import (
     YamlProcessConstraint,
+    YamlProcessScenario,
     YamlProcessSimulation,
 )
 from libecalc.presentation.yaml.yaml_types.process.yaml_process_units import (
@@ -476,8 +477,38 @@ class YamlCommonStreamDistributionBuilder(Builder[YamlCommonStreamDistribution])
 
 
 # ---------------------------------------------------------------------------
-# Process simulation builder
+# Process simulation builders
 # ---------------------------------------------------------------------------
+
+
+class YamlProcessScenarioBuilder(Builder[YamlProcessScenario]):
+    def __init__(self):
+        self.name: str | None = None
+        self.active_when: list[TimelinePhaseReference] = []
+        self.inactive: list[InstanceReference] | None = None
+        self.stream_distribution: YamlCommonStreamDistribution | None = None
+
+    def with_name(self, name: str) -> Self:
+        self.name = name
+        return self
+
+    def with_active_when(self, active_when: list[TimelinePhaseReference]) -> Self:
+        self.active_when = active_when
+        return self
+
+    def with_inactive(self, inactive: list[InstanceReference] | None) -> Self:
+        self.inactive = inactive
+        return self
+
+    def with_stream_distribution(self, stream_distribution: YamlCommonStreamDistribution) -> Self:
+        self.stream_distribution = stream_distribution
+        return self
+
+    def with_test_data(self, target: InstanceReference = "DefaultPipeline") -> Self:
+        self.name = "production"
+        self.active_when = ["production"]
+        self.stream_distribution = YamlCommonStreamDistributionBuilder().with_test_data(target).validate()
+        return self
 
 
 class YamlProcessSimulationBuilder(Builder[YamlProcessSimulation]):
@@ -485,6 +516,7 @@ class YamlProcessSimulationBuilder(Builder[YamlProcessSimulation]):
         self.name: str | None = None
         self.targets: list[InstanceReference] = []
         self.stream_distribution = None
+        self.scenarios: list[YamlProcessScenario] | None = None
         self.constraints: dict[InstanceReference, list[YamlProcessConstraint]] = {}
         self._pipelines: dict[str, YamlProcessPipeline] = {}
 
@@ -497,6 +529,10 @@ class YamlProcessSimulationBuilder(Builder[YamlProcessSimulation]):
         stream_distribution: YamlCommonStreamDistribution | YamlIndividualStreamDistribution,
     ) -> Self:
         self.stream_distribution = stream_distribution
+        return self
+
+    def with_scenarios(self, scenarios: list[YamlProcessScenario]) -> Self:
+        self.scenarios = scenarios
         return self
 
     def with_pipeline(

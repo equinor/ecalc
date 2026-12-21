@@ -21,6 +21,7 @@ from libecalc.domain.resource import Resource
 from libecalc.ecalc_model.equipment.compressor_equipment import CompressorEquipment
 from libecalc.ecalc_model.equipment.shaft_equipment import ShaftEquipment
 from libecalc.ecalc_model.timeline_event import TimelineEventService
+from libecalc.ecalc_model.timeline_phase import TimelinePhaseService
 from libecalc.examples import advanced, drogon, simple
 from libecalc.expression.expression import ExpressionType
 from libecalc.fixtures import YamlCase
@@ -728,22 +729,25 @@ def process_simulation_mapper_factory(
     Call with references dict to register pipelines/units for reference resolution.
     Call without arguments for backward compatibility (empty references).
     """
-    expression_evaluator = expression_evaluator_factory.from_periods(periods=[period])
+    default_expression_evaluator = expression_evaluator_factory.from_periods(periods=[period])
 
     def _create(
         references: dict | None = None,
         compressor_equipment_ids: dict | None = None,
         timeline_event_service: TimelineEventService | None = None,
+        timeline_phase_service: TimelinePhaseService | None = None,
+        expression_evaluator: ExpressionEvaluator | None = None,
     ):
         if compressor_equipment_ids is None:
             compressor_equipment_ids = _compressor_equipment_ids_for_pipelines(references or {})
         return ProcessSimulationMapper(
-            expression_evaluator=expression_evaluator,
+            expression_evaluator=expression_evaluator or default_expression_evaluator,
             references=references or {},
             resources={},
             shafts=_shafts_for_pipelines(references or {}, compressor_equipment_ids),
             compressor_equipment_ids=compressor_equipment_ids,
             timeline_event_service=timeline_event_service or TimelineEventService(timeline_events=[]),
+            timeline_phase_service=timeline_phase_service or TimelinePhaseService(timeline_phases=[]),
         )
 
     return _create

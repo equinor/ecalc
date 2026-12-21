@@ -46,7 +46,7 @@ from libecalc.ecalc_model.process.pump.pump_pipeline import PumpPipeline
 from libecalc.ecalc_model.process.pump.pump_simulation import PumpSimulation
 from libecalc.ecalc_model.process_simulation import ProcessSimulation
 from libecalc.ecalc_model.timeline_event import TimelineEvent, TimelineEventService
-from libecalc.ecalc_model.timeline_phase import TimelinePhase
+from libecalc.ecalc_model.timeline_phase import TimelinePhase, TimelinePhaseService
 from libecalc.energy.energy_network_topology import EnergyNetworkTopology
 from libecalc.energy.errors import EnergyDomainError, InvalidEfficiencyError
 from libecalc.expression.extract_expressions import extract_expression_references
@@ -102,6 +102,7 @@ from libecalc.presentation.yaml.yaml_types.pump.yaml_pump_simulation import Yaml
 from libecalc.presentation.yaml.yaml_types.yaml_compressor import CompressorReference
 from libecalc.presentation.yaml.yaml_types.yaml_pump import PumpReference
 from libecalc.presentation.yaml.yaml_types.yaml_shaft import ShaftReference
+from libecalc.presentation.yaml.yaml_types.yaml_timeline import TimelinePhaseReference
 from libecalc.presentation.yaml.yaml_validation_context import (
     ModelContext,
     ModelName,
@@ -116,6 +117,7 @@ DEFAULT_START_TIME = datetime(1900, 1, 1)
 class _SimulationContext:
     reference_service: ReferenceService
     timeline_event_service: TimelineEventService
+    timeline_phase_service: TimelinePhaseService
     facility_resources: dict[str, Resource]
     time_series_resources: dict[str, TimeSeriesResource]
 
@@ -267,6 +269,7 @@ class YamlModel:
         context = _SimulationContext(
             reference_service=self._get_reference_service(),
             timeline_event_service=self._get_timeline_event_service(),
+            timeline_phase_service=TimelinePhaseService(timeline_phases=self.get_timeline_phases()),
             facility_resources=facility_resources,
             time_series_resources=time_series_resources,
         )
@@ -293,13 +296,21 @@ class YamlModel:
     ) -> tuple[list[ProcessPipeline], ProcessSimulation]:
         yaml_keys = ("PROCESS_SIMULATIONS", yaml_process_simulation.name)
         yaml_process_simulation, reference_objects, expression_evaluator = self._resolve_simulation(
-            yaml_process_simulation, yaml_keys, context
+            yaml_process_simulation,
+            yaml_keys,
+            context,
+            timeline_phase_references=[
+                phase_reference
+                for scenario in yaml_process_simulation.scenarios or []
+                for phase_reference in scenario.active_when
+            ],
         )
         mapper = ProcessSimulationMapper(
             expression_evaluator=expression_evaluator,
             resources=context.facility_resources,
             references=reference_objects,
             timeline_event_service=context.timeline_event_service,
+            timeline_phase_service=context.timeline_phase_service,
             shafts=self._shafts,
             compressor_equipment_ids=self._get_compressor_equipment_ids(),
         )
@@ -357,6 +368,7 @@ class YamlModel:
         yaml_simulation: TYamlSimulation,
         yaml_keys: tuple[str, ...],
         context: _SimulationContext,
+        timeline_phase_references: Iterable[TimelinePhaseReference] = (),
     ) -> tuple[TYamlSimulation, dict[str, Any], ExpressionEvaluator]:
         reference_service = context.reference_service
         try:
@@ -386,6 +398,11 @@ class YamlModel:
                 ) from e
             reference_objects[simulation_reference] = reference_object
             expression_references.update(extract_expression_references(reference_object))
+
+        timeline_phases = self._configuration.timeline_phases
+        for phase_reference in timeline_phase_references:
+            if phase_reference in timeline_phases:
+                expression_references.update(extract_expression_references(timeline_phases[phase_reference]))
 
         time_series_file_name_map = {ts.file: ts.name for ts in self._configuration.time_series}
         time_series_name_map = {
