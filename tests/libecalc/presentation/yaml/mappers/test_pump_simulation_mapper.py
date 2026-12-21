@@ -2,6 +2,7 @@ from io import StringIO
 
 import pytest
 import yaml
+
 from libecalc.ecalc_model.process.process_units import (
     TimeSeriesChokeProcessUnit,
     TimeSeriesDirectMixerProcessUnit,
