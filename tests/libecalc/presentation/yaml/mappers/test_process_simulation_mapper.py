@@ -134,7 +134,8 @@ def test_mapper_leaves_inactive_targets_out_of_the_rate_fractions(process_simula
     )
 
     train_a_id = next(pipeline.get_id() for pipeline in pipelines if pipeline.get_name() == "train_a")
-    assert set(simulation.stream_distribution.settings[0].rate_fractions) == {train_a_id}
+    [scenario] = simulation.scenarios
+    assert set(scenario.stream_distribution.settings[0].rate_fractions) == {train_a_id}
 
 
 # ---------------------------------------------------------------------------

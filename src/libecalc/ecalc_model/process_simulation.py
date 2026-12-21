@@ -4,7 +4,6 @@ from uuid import UUID
 
 from libecalc.common.ddd import value_object
 from libecalc.common.ddd.entity import Entity
-from libecalc.common.errors.exceptions import ProgrammingError
 from libecalc.common.time_utils import Period
 from libecalc.common.utils.ecalc_uuid import ecalc_id_generator
 from libecalc.ecalc_model.process.configuration_handlers import TimeSeriesConfigurationHandler
@@ -201,21 +200,6 @@ class ProcessSimulation(Entity[ProcessSimulationId]):  # process_model?
     @classmethod
     def _create_id(cls: type[Self]) -> ProcessSimulationId:
         return ProcessSimulationId(ecalc_id_generator())
-
-    @property
-    def stream_distribution(self) -> CommonStreamDistributionConfig | IndividualStreamDistributionConfig:
-        """The stream distribution of a simulation with one scenario. Kept until the backend uses scenarios."""
-        if len(self.scenarios) != 1:
-            raise ProgrammingError(
-                f"Process simulation '{self._name}' has {len(self.scenarios)} scenarios. "
-                "Use scenarios to get the stream distribution per period."
-            )
-        stream_distribution = self.scenarios[0].stream_distribution
-        if stream_distribution is None:
-            raise ProgrammingError(
-                f"Process simulation '{self._name}' has no stream distribution, all targets are inactive."
-            )
-        return stream_distribution
 
     def get_inlet_streams(self) -> list[TimeSeriesStream]:
         return [inlet_stream for scenario in self.scenarios for inlet_stream in scenario.get_inlet_streams()]
