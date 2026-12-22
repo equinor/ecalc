@@ -1,6 +1,10 @@
 import abc
 from collections.abc import Hashable, Mapping, Sequence
 
+from libecalc.process.pump.exceptions import (
+    MissingStreamDistributionException,
+    StreamDistributionItemMismatchException,
+)
 from libecalc.process.pump.liquid_stream import LiquidStream
 from libecalc.process.pump.stream_distribution.liquid_stream_distribution import LiquidStreamDistribution
 
@@ -17,10 +21,10 @@ class LiquidPrioritiesStreamDistribution[T: Hashable](LiquidStreamDistribution[T
         self, stream_distributions: Sequence[LiquidStreamDistribution[T]], items: Mapping[T, HasLiquidValidity]
     ):
         if not stream_distributions:
-            raise ValueError("At least one stream distribution is needed.")
+            raise MissingStreamDistributionException()
         for index, stream_distribution in enumerate(stream_distributions):
             if set(stream_distribution.get_streams()) != set(items):
-                raise ValueError(f"Stream distribution {index} must have one stream per item.")
+                raise StreamDistributionItemMismatchException(index)
         self._stream_distributions = tuple(stream_distributions)
         self._items = dict(items)
 

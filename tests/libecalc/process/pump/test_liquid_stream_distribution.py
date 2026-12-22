@@ -3,6 +3,10 @@ from collections.abc import Sequence
 import pytest
 
 from libecalc.common.units import UnitConstants
+from libecalc.process.pump.exceptions import (
+    MissingStreamDistributionException,
+    StreamDistributionItemMismatchException,
+)
 from libecalc.process.pump.liquid_stream import LiquidStream
 from libecalc.process.pump.stream_distribution.liquid_common_stream_distribution import LiquidCommonStreamDistribution
 from libecalc.process.pump.stream_distribution.liquid_individual_stream_distribution import (
@@ -86,12 +90,12 @@ def test_common_stream_is_divided_by_the_rate_fractions():
 
 
 @pytest.mark.parametrize(
-    "rates_m3_per_hour_by_distribution",
+    "rates_m3_per_hour_by_distribution, exception",
     [
-        pytest.param([], id="no stream distribution"),
-        pytest.param([[600.0, 0.0], [600.0]], id="not one stream per item"),
+        pytest.param([], MissingStreamDistributionException, id="no stream distribution"),
+        pytest.param([[600.0, 0.0], [600.0]], StreamDistributionItemMismatchException, id="not one stream per item"),
     ],
 )
-def test_rejects_stream_distributions_that_do_not_match_the_items(rates_m3_per_hour_by_distribution):
-    with pytest.raises(ValueError):
+def test_rejects_stream_distributions_that_do_not_match_the_items(rates_m3_per_hour_by_distribution, exception):
+    with pytest.raises(exception):
         _priorities(rates_m3_per_hour_by_distribution)
