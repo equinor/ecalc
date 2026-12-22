@@ -61,7 +61,10 @@ def make_pipeline_with_problems(pump_pipeline_factory, pump_problem_factory):
 
 @pytest.fixture
 def make_simulation(periods, expression_factory, liquid_stream_factory):
-    """A pump simulation whose common stream of 600 m3/h is divided by the given rate fractions in every setting."""
+    """A pump simulation whose common stream of 600 m3/h is divided by the given rate fractions in every setting.
+
+    ``rate_fractions`` has one rate fraction per pipeline, in the order of ``pipelines_with_problems``.
+    """
 
     def create(
         pipelines_with_problems: Sequence[PipelineWithProblems],
@@ -78,7 +81,12 @@ def make_simulation(periods, expression_factory, liquid_stream_factory):
                 ),
                 settings=[
                     PumpCommonStreamSettings(
-                        rate_fractions=[expression_factory(rate_fraction) for rate_fraction in rate_fractions],
+                        rate_fractions={
+                            pump_pipeline.get_id(): expression_factory(rate_fraction)
+                            for (pump_pipeline, _), rate_fraction in zip(
+                                pipelines_with_problems, rate_fractions, strict=True
+                            )
+                        },
                         overflow=list(overflow),
                     )
                     for _ in range(number_of_settings)
