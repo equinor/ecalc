@@ -30,3 +30,23 @@ class NonPositivePressureException(InvalidLiquidStreamException):
     def __init__(self, pressure_bara: float):
         self.pressure_bara = pressure_bara
         super().__init__(reason="Pressure must be positive.")
+
+
+class InvalidStreamDistributionException(EcalcError):
+    def __init__(self, reason: str):
+        super().__init__(title="Invalid stream distribution", message=reason)
+
+
+class MissingStreamDistributionException(InvalidStreamDistributionException):
+    """Raised when no stream distribution is given."""
+
+    def __init__(self):
+        super().__init__(reason="At least one stream distribution is needed.")
+
+
+class StreamDistributionItemMismatchException(InvalidStreamDistributionException):
+    """Raised when a stream distribution does not have exactly one stream per item."""
+
+    def __init__(self, stream_distribution_index: int):
+        self.stream_distribution_index = stream_distribution_index
+        super().__init__(reason=f"Stream distribution {stream_distribution_index} must have one stream per item.")
