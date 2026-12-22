@@ -60,6 +60,8 @@ class Shaft(ConfigurationHandler, ABC):
 
     def reset_speed(self):
         self._speed_rpm = None
+        for compressor in self._compressors:
+            compressor.reset_speed()
 
     @property
     def speed_is_defined(self) -> bool:

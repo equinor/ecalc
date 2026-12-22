@@ -1,10 +1,13 @@
 import re
 from datetime import datetime
+from uuid import uuid4
 
 import pytest
 
 from libecalc.common.errors.ecalc_validation_error import EcalcValidationException
 from libecalc.common.time_utils import Period
+from libecalc.ecalc_model.equipment.equipment_id import EquipmentId
+from libecalc.ecalc_model.equipment.shaft_equipment import ShaftEquipment
 from libecalc.ecalc_model.process.configuration_handlers import TimeSeriesShaftConfigurationHandler
 from libecalc.ecalc_model.process.process_units import (
     TimeSeriesChokeProcessUnit,
@@ -538,6 +541,46 @@ def test_mapper_builds_multiple_process_problem_sections(process_simulation_mapp
         problem.get_process_problem_sections()[1].get_constraint().target_process_unit_id
         == last_section_units[-2].get_id()
     )
+
+
+def _map_pipeline_on_two_shafts(process_simulation_mapper_factory, constrained_compressors: list[str]):
+    """Compressors a and b on shaft_ab, then c on shaft_c. The last constraint is at the pipeline outlet."""
+    compressors = ["compressor_a", "compressor_b", "compressor_c"]
+    pipeline_builder = YamlProcessPipelineBuilder().with_name("line")
+    for compressor in compressors:
+        pipeline_builder = pipeline_builder.with_compressor_item(compressor=compressor)
+    yaml_simulation, refs = _build_simulation_with_pipeline(pipeline=pipeline_builder.validate())
+    yaml_simulation.constraints["line"] = [
+        YamlProcessConstraint(
+            process_unit=process_unit,
+            outlet_pressure=outlet_pressure,
+            pressure_control="INDIVIDUAL_ASV_RATE",
+            anti_surge=AntiSurgeType.INDIVIDUAL_ASV,
+        )
+        for process_unit, outlet_pressure in zip([*constrained_compressors, None], [30, 100, 200])
+    ]
+    ids = {compressor: EquipmentId(uuid4()) for compressor in compressors}
+    shafts = {
+        "shaft_ab": ShaftEquipment("shaft_ab", [ids["compressor_a"], ids["compressor_b"]]),
+        "shaft_c": ShaftEquipment("shaft_c", [ids["compressor_c"]]),
+    }
+    return process_simulation_mapper_factory(refs, compressor_equipment_ids=ids, shafts=shafts).map_process_simulation(
+        yaml_process_simulation=yaml_simulation
+    )
+
+
+def test_mapper_maps_pipeline_with_compressors_on_two_shafts(process_simulation_mapper_factory):
+    _, simulation = _map_pipeline_on_two_shafts(process_simulation_mapper_factory, ["compressor_a", "compressor_b"])
+
+    problem = simulation.process_problems[0]
+    shafts = [h for h in problem.get_configuration_handlers() if isinstance(h, TimeSeriesShaftConfigurationHandler)]
+    assert len(shafts) == 2
+    assert len(problem.get_process_problem_sections()) == 3
+
+
+def test_mapper_rejects_shaft_boundary_without_a_constraint(process_simulation_mapper_factory):
+    with pytest.raises(EcalcValidationException, match="different shafts cannot share a section"):
+        _map_pipeline_on_two_shafts(process_simulation_mapper_factory, ["compressor_a"])
 
 
 # ---------------------------------------------------------------------------

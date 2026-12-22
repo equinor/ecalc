@@ -391,6 +391,7 @@ class ProcessSimulationMapper:
                 process_unit_map=process_unit_map,
                 unit_name_to_id=unit_name_to_id,
                 pipeline_constraints=pipeline_constraints,
+                shaft_by_compressor=self._shaft_by_compressor_equipment_id,
             )
             assembled_sections = section_builder.assemble_sections(mapped_sections=mapped_sections)
 
