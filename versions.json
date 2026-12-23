@@ -1,0 +1,31 @@
+{
+  "latest": "v15.17",
+  "next": "/ecalc/next/",
+  "versions": [
+    {
+      "name": "v15.17",
+      "release": "v15.17.0",
+      "path": "/ecalc/v15.17/"
+    },
+    {
+      "name": "v15.16",
+      "release": "v15.16.0",
+      "path": "/ecalc/v15.16/"
+    },
+    {
+      "name": "v15.15",
+      "release": "v15.15.0",
+      "path": "/ecalc/v15.15/"
+    },
+    {
+      "name": "v15.14",
+      "release": "v15.14.0",
+      "path": "/ecalc/v15.14/"
+    },
+    {
+      "name": "v15.13",
+      "release": "v15.13.0",
+      "path": "/ecalc/v15.13/"
+    }
+  ]
+}
