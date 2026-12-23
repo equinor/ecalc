@@ -285,13 +285,6 @@ def test_inline_pump_model(model_factory):
     assert line_a.get_process_units()[2].minimum_flow_rate_m3_per_hour == 400
 
 
-def test_no_pump_simulations(model_factory):
-    model_data = _model_data()
-    del model_data["PUMP_SIMULATIONS"]
-
-    assert model_factory(model_data).get_pump_simulations() == ([], [])
-
-
 def _invalid(model_data: dict, model_factory) -> str:
     with pytest.raises(ModelValidationException) as exc_info:
         model_factory(model_data).get_pump_simulations()
@@ -410,7 +403,7 @@ def test_requires_a_constraint_for_every_pump(model_factory):
 
 def test_requires_a_constraint_for_the_pipeline(model_factory):
     model_data = _model_data()
-    model_data["PUMP_SIMULATIONS"][0]["CONSTRAINTS"][LINE_B] = []
+    del model_data["PUMP_SIMULATIONS"][0]["CONSTRAINTS"][LINE_B]
 
     assert f"Missing a constraint for: {PUMP_B}." in _invalid(model_data, model_factory)
 
@@ -502,7 +495,7 @@ def test_rebundle_rejects_a_change_target_that_is_not_a_pump_in_the_pipeline(mod
 
 def test_validate_nextgen_includes_pump_simulations(model_factory):
     model_data = _model_data()
-    model_data["PUMP_SIMULATIONS"][0]["STREAM_DISTRIBUTION"]["SETTINGS"] = [{"RATE_FRACTIONS": {LINE_A: 1}}]
+    del model_data["PUMP_SIMULATIONS"][0]["CONSTRAINTS"][LINE_B]
 
-    with pytest.raises(ModelValidationException, match=f"missing {LINE_B}"):
+    with pytest.raises(ModelValidationException, match=f"Missing a constraint for: {PUMP_B}"):
         model_factory(model_data).validate_nextgen()

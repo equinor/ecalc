@@ -2,8 +2,6 @@ from collections.abc import Mapping, Sequence
 from typing import Final, NewType, Self, assert_never
 from uuid import UUID
 
-import networkx as nx
-
 from libecalc.common.ddd import value_object
 from libecalc.common.ddd.entity import Entity
 from libecalc.common.time_utils import Period
@@ -20,7 +18,6 @@ from libecalc.ecalc_model.validation import (
 from libecalc.presentation.yaml.domain.time_series_expression import TimeSeriesExpression
 from libecalc.process.process_pipeline.process_pipeline import ProcessPipelineId, ProcessUnitConnectionId
 from libecalc.process.process_pipeline.process_unit import ProcessUnitId
-from libecalc.process.stream_distribution.common_stream_distribution import Overflow
 
 _RATE_FRACTION_TOLERANCE = 1e-9
 
@@ -28,7 +25,6 @@ _RATE_FRACTION_TOLERANCE = 1e-9
 @value_object
 class PumpCommonStreamSettings:
     rate_fractions: dict[ProcessPipelineId, TimeSeriesExpression]
-    overflow: list[Overflow[ProcessPipelineId]]
 
     def __post_init__(self) -> None:
         if not self.rate_fractions:
@@ -46,15 +42,6 @@ class PumpCommonStreamSettings:
                 raise InvalidEcalcModelException(
                     f"Pump rate fractions must not sum to more than 1, got {sum(fractions)} in {period}."
                 )
-
-        overflow_graph: nx.DiGraph[ProcessPipelineId] = nx.DiGraph()
-        for overflow in self.overflow:
-            if overflow.from_id == overflow.to_id:
-                raise InvalidEcalcModelException("Pump overflow must go to another pipeline than it comes from.")
-            overflow_graph.add_edge(overflow.from_id, overflow.to_id)
-        require_unique((overflow.from_id for overflow in self.overflow), "Pump overflow sources")
-        if not nx.is_directed_acyclic_graph(overflow_graph):
-            raise InvalidEcalcModelException("Pump overflow must not be cyclic.")
 
     def get_periods(self) -> list[Period]:
         return next(iter(self.rate_fractions.values())).get_periods()
@@ -202,12 +189,6 @@ class PumpSimulation(Entity[PumpSimulationId]):
         for inlet_stream in PumpSimulation._inlet_streams(stream_distribution):
             require_periods(inlet_stream.get_periods(), process_periods, f"{subject} inlet stream")
 
-        if isinstance(stream_distribution, PumpCommonStreamDistributionConfig):
-            for setting in stream_distribution.settings:
-                for overflow in setting.overflow:
-                    if overflow.from_id not in pump_pipeline_ids or overflow.to_id not in pump_pipeline_ids:
-                        raise InvalidEcalcModelException(f"{subject} overflow must refer to its own pump pipelines.")
-
         may_run = PumpSimulation._may_run(stream_distribution, pump_pipeline_ids)
         for pump_pipeline_id, problems in pump_problems.items():
             for problem in problems:
@@ -283,17 +264,10 @@ class PumpSimulation(Entity[PumpSimulationId]):
                 }
             case PumpCommonStreamDistributionConfig():
                 inlet_rates = stream_distribution.inlet_stream.volumetric_rate_m3_per_day.get_stream_day_values()
-                overflow_targets = {
-                    overflow.to_id for setting in stream_distribution.settings for overflow in setting.overflow
-                }
                 fraction_values = [setting.get_rate_fraction_values() for setting in stream_distribution.settings]
                 return {
                     pump_pipeline_id: [
-                        inlet_rate > 0
-                        and (
-                            pump_pipeline_id in overflow_targets
-                            or any(fractions[pump_pipeline_id][period] > 0 for fractions in fraction_values)
-                        )
+                        inlet_rate > 0 and any(fractions[pump_pipeline_id][period] > 0 for fractions in fraction_values)
                         for period, inlet_rate in enumerate(inlet_rates)
                     ]
                     for pump_pipeline_id in pump_pipeline_ids

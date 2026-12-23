@@ -105,7 +105,6 @@ def evaluate_pump_simulation(
     the last one. With individual streams there is one setting. A pump outside its chart gives a flagged
     result, not an exception.
     """
-    _reject_overflow(pump_simulation)
     pipelines = _get_pump_pipelines(pump_simulation, pump_pipelines)
     _reject_pump_in_several_pipelines(pump_simulation, pipelines)
     runtimes = [_PumpPipelineRuntime.build(pump_simulation, pipeline) for pipeline in pipelines]
@@ -370,17 +369,6 @@ def _get_pump_pipelines(pump_simulation: PumpSimulation, pump_pipelines: Sequenc
             f"{', '.join(str(pump_pipeline_id) for pump_pipeline_id in missing_ids)}."
         )
     return [pump_pipeline_by_id[pump_pipeline_id] for pump_pipeline_id in pump_simulation.get_pump_pipeline_ids()]
-
-
-def _reject_overflow(pump_simulation: PumpSimulation) -> None:
-    stream_distribution = pump_simulation.get_stream_distribution()
-    if isinstance(stream_distribution, PumpCommonStreamDistributionConfig) and any(
-        setting.overflow for setting in stream_distribution.settings
-    ):
-        raise ProgrammingError(
-            f"Pump simulation '{pump_simulation.get_name()}' has overflow between its pump pipelines, which is not "
-            f"supported."
-        )
 
 
 def _reject_pump_in_several_pipelines(pump_simulation: PumpSimulation, pump_pipelines: Sequence[PumpPipeline]) -> None:
