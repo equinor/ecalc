@@ -73,11 +73,12 @@ class PumpSimulationPeriodResult:
     """The selected setting for one period and the result of every active pump pipeline under it.
 
     ``pipeline_results`` is in the order of ``PumpSimulation.get_pump_pipeline_ids()``. A pump pipeline that is
-    inactive under the setting is in ``inactive_pump_pipeline_ids`` and has no result.
+    inactive in the scenario of the period or under the setting is in ``inactive_pump_pipeline_ids`` and has no
+    result. ``selected_setting_index`` is ``None`` when every pump pipeline is inactive in the scenario.
     """
 
     period: Period
-    selected_setting_index: int
+    selected_setting_index: int | None
     pipeline_results: Sequence[PumpSimulationPipelineResult]
     inactive_pump_pipeline_ids: frozenset[ProcessPipelineId]
 
@@ -103,19 +104,23 @@ def evaluate_pump_simulation(
 
     ``pump_pipelines`` holds at least the pipelines of the simulation, which has their ids.
 
-    With a common stream, the setting of a period is the first one where every pump problem of its active
-    pipelines is valid, else the last one. With individual streams there is one setting. A pump outside its
-    chart gives a flagged result, not an exception.
+    Each period has the stream distribution of its scenario. With a common stream, the setting of a period is the
+    first one where every pump problem of its active pipelines is valid, else the last one. With individual streams
+    there is one setting. A pump outside its chart gives a flagged result, not an exception.
     """
     pipelines = _get_pump_pipelines(pump_simulation, pump_pipelines)
     _reject_pump_in_several_pipelines(pump_simulation, pipelines)
     runtimes = [_PumpPipelineRuntime.build(pump_simulation, pipeline) for pipeline in pipelines]
-    inlet = _read_stream_distribution(pump_simulation.get_stream_distribution())
+    inlet_by_period: dict[Period, _CommonInlet | _IndividualInlets | None] = {}
+    for scenario in pump_simulation.get_scenarios():
+        inlet = _read_stream_distribution(scenario.stream_distribution)
+        inlet_by_period.update(dict.fromkeys(scenario.periods, inlet))
 
     return PumpSimulationResult(
         pump_simulation_id=pump_simulation.get_id(),
         period_results=tuple(
-            _evaluate_period(period, runtimes, inlet) for period in pump_simulation.get_process_periods()
+            _evaluate_period(period, runtimes, inlet_by_period[period])
+            for period in pump_simulation.get_process_periods()
         ),
     )
 
@@ -230,11 +235,10 @@ class _LiquidStreamValues:
 
     @classmethod
     def read(cls, stream: TimeSeriesLiquidStream) -> Self:
-        rate = stream.volumetric_rate_m3_per_day
         return cls(
             pressure_bara=stream.pressure_bara.get_masked_items(),
             density_kg_per_m3=stream.density_kg_per_m3.get_masked_items(),
-            volumetric_rate_m3_per_day=dict(zip(rate.get_periods().periods, rate.get_stream_day_values(), strict=True)),
+            volumetric_rate_m3_per_day=stream.get_stream_day_rates(),
         )
 
     def get_stream(self, period: Period) -> LiquidStream:
@@ -282,7 +286,9 @@ class _IndividualInlets:
         ]
 
 
-def _read_stream_distribution(stream_distribution: PumpStreamDistributionConfig) -> _CommonInlet | _IndividualInlets:
+def _read_stream_distribution(
+    stream_distribution: PumpStreamDistributionConfig | None,
+) -> _CommonInlet | _IndividualInlets | None:
     match stream_distribution:
         case PumpCommonStreamDistributionConfig():
             return _CommonInlet(
@@ -302,6 +308,8 @@ def _read_stream_distribution(stream_distribution: PumpStreamDistributionConfig)
                     for pipeline_id, inlet_stream in stream_distribution.inlet_streams.items()
                 }
             )
+        case None:
+            return None
         case _:
             assert_never(stream_distribution)
 
@@ -341,8 +349,15 @@ def _read_pressure_drops(
 
 
 def _evaluate_period(
-    period: Period, runtimes: Sequence[_PumpPipelineRuntime], inlet: _CommonInlet | _IndividualInlets
+    period: Period, runtimes: Sequence[_PumpPipelineRuntime], inlet: _CommonInlet | _IndividualInlets | None
 ) -> PumpSimulationPeriodResult:
+    if inlet is None:
+        return PumpSimulationPeriodResult(
+            period=period,
+            selected_setting_index=None,
+            pipeline_results=(),
+            inactive_pump_pipeline_ids=frozenset(runtime.pump_pipeline.get_id() for runtime in runtimes),
+        )
     for runtime in runtimes:
         runtime.set_pressure_drops(period)
     pipelines = {runtime.pump_pipeline.get_id(): _PumpPipelineInPeriod(runtime, period) for runtime in runtimes}

@@ -16,6 +16,7 @@ from libecalc.ecalc_model.process.pump.pump_simulation import (
     PumpCommonStreamDistributionConfig,
     PumpCommonStreamSettings,
     PumpProblem,
+    PumpScenario,
     PumpSimulation,
 )
 from libecalc.ecalc_model.process.pump.pump_simulation_evaluation import evaluate_pump_simulation
@@ -73,22 +74,28 @@ def make_simulation(periods, expression_factory, liquid_stream_factory):
     ) -> PumpSimulation:
         return PumpSimulation(
             name="injection",
-            stream_distribution=PumpCommonStreamDistributionConfig(
-                inlet_stream=liquid_stream_factory(
-                    rate=RATE_M3_PER_DAY, pressure=INLET_PRESSURE, density=DENSITY_KG_PER_M3
-                ),
-                settings=[
-                    PumpCommonStreamSettings(
-                        rate_fractions={
-                            pump_pipeline.get_id(): expression_factory(rate_fraction)
-                            for (pump_pipeline, _), rate_fraction in zip(
-                                pipelines_with_problems, rate_fractions, strict=True
+            scenarios=[
+                PumpScenario(
+                    name="injection",
+                    periods=periods,
+                    stream_distribution=PumpCommonStreamDistributionConfig(
+                        inlet_stream=liquid_stream_factory(
+                            rate=RATE_M3_PER_DAY, pressure=INLET_PRESSURE, density=DENSITY_KG_PER_M3
+                        ),
+                        settings=[
+                            PumpCommonStreamSettings(
+                                rate_fractions={
+                                    pump_pipeline.get_id(): expression_factory(rate_fraction)
+                                    for (pump_pipeline, _), rate_fraction in zip(
+                                        pipelines_with_problems, rate_fractions, strict=True
+                                    )
+                                },
                             )
-                        },
-                    )
-                    for _ in range(number_of_settings)
-                ],
-            ),
+                            for _ in range(number_of_settings)
+                        ],
+                    ),
+                )
+            ],
             pump_problems={pump_pipeline.get_id(): problems for pump_pipeline, problems in pipelines_with_problems},
             process_periods=periods,
             process_configurations=process_configurations,

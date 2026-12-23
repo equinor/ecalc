@@ -56,7 +56,7 @@ class PipelineSummary:
 class PeriodSummary:
     """``pipelines`` has the active pump pipelines, and ``inactive`` the names of the others."""
 
-    selected_setting_index: int
+    selected_setting_index: int | None
     is_valid: bool
     pipelines: list[PipelineSummary]
     inactive: tuple[str, ...] = ()
@@ -247,6 +247,61 @@ def test_rate_ladder(evaluate_model):
                 PipelineSummary([1200.0] * 6, [10.0, 8.0, 8.0, 68.0, 68.0, 60.0], [above_the_maximum_rate]),
             ],
         ),
+    ]
+
+
+def test_scenarios(evaluate_model):
+    """The rate ladder model with a scenario per period: both lines, ``line_2`` off, and both off."""
+    model_data = yaml.safe_load(RATE_LADDER)
+    model_data["TIMELINE"] = {
+        "PHASES": {
+            phase: {"TYPE": "PRODUCTION", "WHEN": f"SIM;{phase.upper()}"}
+            for phase in ("both", "line_2_off", "both_off", "never")
+        }
+    }
+    [simulation] = model_data["PUMP_SIMULATIONS"]
+    stream_distribution = simulation.pop("STREAM_DISTRIBUTION")
+    simulation["SCENARIOS"] = [
+        {"NAME": "both", "ACTIVE_WHEN": ["both"], "STREAM_DISTRIBUTION": stream_distribution},
+        {
+            "NAME": "line_2_off",
+            "ACTIVE_WHEN": ["line_2_off"],
+            "INACTIVE": ["line_2"],
+            "STREAM_DISTRIBUTION": stream_distribution | {"SETTINGS": [{"RATE_FRACTIONS": {"line_1": 1}}]},
+        },
+        {"NAME": "both_off", "ACTIVE_WHEN": ["never", "both_off"], "INACTIVE": ["line_1", "line_2"]},
+    ]
+
+    periods = evaluate_model(
+        model_data,
+        {
+            "RATE_M3_PER_HOUR": [1600.0, 600.0, 600.0],
+            "BOTH": [1, 0, 0],
+            "LINE_2_OFF": [0, 1, 0],
+            "BOTH_OFF": [0, 0, 1],
+            "NEVER": [0, 0, 0],
+        },
+    )
+
+    running = PumpSummary(speed_rpm=2000.0)
+    assert periods == [
+        # Both run at 800 m3/h, where the head is 70 bar.
+        PeriodSummary(
+            selected_setting_index=1,
+            is_valid=True,
+            pipelines=[
+                PipelineSummary([800.0] * 5, [10.0, 10.0, 80.0, 80.0, 60.0], [running]),
+                PipelineSummary([800.0] * 6, [10.0, 8.0, 8.0, 78.0, 78.0, 60.0], [running]),
+            ],
+        ),
+        # The head is 80 bar.
+        PeriodSummary(
+            selected_setting_index=0,
+            is_valid=True,
+            pipelines=[PipelineSummary([600.0] * 5, [10.0, 10.0, 90.0, 90.0, 60.0], [running])],
+            inactive=("line_2",),
+        ),
+        PeriodSummary(selected_setting_index=None, is_valid=True, pipelines=[], inactive=("line_1", "line_2")),
     ]
 
 
@@ -468,9 +523,32 @@ PUMP_SIMULATIONS:
 
 
 def test_individual_streams_give_each_pipeline_its_own_stream(evaluate_model):
-    """The first pump recirculates up to its minimum flow of 300 m3/h, where the head is 8750 J/kg."""
+    """The first pump recirculates up to its minimum flow of 300 m3/h, where the head is 8750 J/kg.
+
+    ``line_2`` is off in the scenario of the second period.
+    """
+    model_data = yaml.safe_load(INDIVIDUAL_STREAMS)
+    model_data["TIMELINE"] = {
+        "PHASES": {
+            "both": {"TYPE": "PRODUCTION", "WHEN": "SIM;LINE_2_ON"},
+            "line_2_off": {"TYPE": "TURNOVER", "WHEN": "SIM;LINE_2_ON == 0"},
+        }
+    }
+    [simulation] = model_data["PUMP_SIMULATIONS"]
+    both = simulation.pop("STREAM_DISTRIBUTION")
+    only_line_1 = both | {"INLET_STREAMS": {"line_1": both["INLET_STREAMS"]["line_1"]}}
+    simulation["SCENARIOS"] = [
+        {"NAME": "both", "ACTIVE_WHEN": ["both"], "STREAM_DISTRIBUTION": both},
+        {
+            "NAME": "line_2_off",
+            "ACTIVE_WHEN": ["line_2_off"],
+            "INACTIVE": ["line_2"],
+            "STREAM_DISTRIBUTION": only_line_1,
+        },
+    ]
     periods = evaluate_model(
-        yaml.safe_load(INDIVIDUAL_STREAMS), {"PRESSURE_1": [10.0, 15.0], "DENSITY_1": [1000.0, 800.0]}
+        model_data,
+        {"PRESSURE_1": [10.0, 15.0], "DENSITY_1": [1000.0, 800.0], "LINE_2_ON": [1, 0]},
     )
 
     line_2 = PipelineSummary([600.0] * 4, [20.0, 20.0, 145.0, 145.0], [PumpSummary(speed_rpm=2500.0)])
@@ -498,7 +576,7 @@ def test_individual_streams_give_each_pipeline_its_own_stream(evaluate_model):
                     [15.0, 15.0, 85.0, 85.0, 60.0],
                     [PumpSummary(speed_rpm=2000.0)],
                 ),
-                line_2,
             ],
+            inactive=("line_2",),
         ),
     ]

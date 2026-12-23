@@ -2949,7 +2949,7 @@
                         }
                     ],
                     "default": null,
-                    "description": "Targets that are off under this setting. They get no stream and are not simulated. Each target in TARGETS is either in RATE_FRACTIONS or in INACTIVE.",
+                    "description": "Targets that are off under this setting. They get no stream and are not simulated. Each target is either in RATE_FRACTIONS or in INACTIVE, except the ones that are INACTIVE in the scenario.",
                     "title": "INACTIVE"
                 },
                 "RATE_FRACTIONS": {
@@ -3031,7 +3031,7 @@
                     "additionalProperties": {
                         "$ref": "#/$defs/YamlLiquidInletStream"
                     },
-                    "description": "The inlet stream of each target. Key is the pump pipeline name in TARGETS.",
+                    "description": "The inlet stream of each active target. Key is the pump pipeline name in TARGETS.",
                     "propertyNames": {
                         "$ref": "#/$defs/InstanceReference"
                     },
@@ -3222,6 +3222,74 @@
             "title": "PUMP_PROCESS_UNIT",
             "type": "object"
         },
+        "YamlPumpScenario": {
+            "additionalProperties": false,
+            "properties": {
+                "ACTIVE_WHEN": {
+                    "description": "Phases in TIMELINE.PHASES where the scenario is used. The scenario is active in a period when any of the phases is active. Exactly one scenario must be active in each period.",
+                    "items": {
+                        "$ref": "#/$defs/TimelinePhaseReference"
+                    },
+                    "minItems": 1,
+                    "title": "ACTIVE_WHEN",
+                    "type": "array"
+                },
+                "INACTIVE": {
+                    "anyOf": [
+                        {
+                            "items": {
+                                "$ref": "#/$defs/InstanceReference"
+                            },
+                            "type": "array"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "default": null,
+                    "description": "Targets that are off in this scenario. They get no stream and are not simulated, and are left out of the STREAM_DISTRIBUTION of the scenario.",
+                    "title": "INACTIVE"
+                },
+                "NAME": {
+                    "description": "Name of the scenario.",
+                    "title": "NAME",
+                    "type": "string"
+                },
+                "STREAM_DISTRIBUTION": {
+                    "anyOf": [
+                        {
+                            "discriminator": {
+                                "mapping": {
+                                    "COMMON_STREAM": "#/$defs/YamlPumpCommonStreamDistribution",
+                                    "INDIVIDUAL_STREAMS": "#/$defs/YamlPumpIndividualStreamDistribution"
+                                },
+                                "propertyName": "METHOD"
+                            },
+                            "oneOf": [
+                                {
+                                    "$ref": "#/$defs/YamlPumpCommonStreamDistribution"
+                                },
+                                {
+                                    "$ref": "#/$defs/YamlPumpIndividualStreamDistribution"
+                                }
+                            ]
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "default": null,
+                    "description": "How the inlet rate is distributed over the active targets in this scenario. Left out when all TARGETS are INACTIVE.",
+                    "title": "STREAM_DISTRIBUTION"
+                }
+            },
+            "required": [
+                "NAME",
+                "ACTIVE_WHEN"
+            ],
+            "title": "PUMP_SCENARIO",
+            "type": "object"
+        },
         "YamlPumpSimulation": {
             "additionalProperties": false,
             "properties": {
@@ -3244,23 +3312,48 @@
                     "title": "NAME",
                     "type": "string"
                 },
-                "STREAM_DISTRIBUTION": {
-                    "description": "How the inlet rate is distributed over the targets.",
-                    "discriminator": {
-                        "mapping": {
-                            "COMMON_STREAM": "#/$defs/YamlPumpCommonStreamDistribution",
-                            "INDIVIDUAL_STREAMS": "#/$defs/YamlPumpIndividualStreamDistribution"
-                        },
-                        "propertyName": "METHOD"
-                    },
-                    "oneOf": [
+                "SCENARIOS": {
+                    "anyOf": [
                         {
-                            "$ref": "#/$defs/YamlPumpCommonStreamDistribution"
+                            "items": {
+                                "$ref": "#/$defs/YamlPumpScenario"
+                            },
+                            "minItems": 1,
+                            "type": "array"
                         },
                         {
-                            "$ref": "#/$defs/YamlPumpIndividualStreamDistribution"
+                            "type": "null"
                         }
                     ],
+                    "default": null,
+                    "description": "Use instead of STREAM_DISTRIBUTION when pumps are off or the inlet rate is distributed differently in different phases. Each scenario has its own STREAM_DISTRIBUTION.",
+                    "title": "SCENARIOS"
+                },
+                "STREAM_DISTRIBUTION": {
+                    "anyOf": [
+                        {
+                            "discriminator": {
+                                "mapping": {
+                                    "COMMON_STREAM": "#/$defs/YamlPumpCommonStreamDistribution",
+                                    "INDIVIDUAL_STREAMS": "#/$defs/YamlPumpIndividualStreamDistribution"
+                                },
+                                "propertyName": "METHOD"
+                            },
+                            "oneOf": [
+                                {
+                                    "$ref": "#/$defs/YamlPumpCommonStreamDistribution"
+                                },
+                                {
+                                    "$ref": "#/$defs/YamlPumpIndividualStreamDistribution"
+                                }
+                            ]
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "default": null,
+                    "description": "How the inlet rate is distributed over the targets. Use either STREAM_DISTRIBUTION or SCENARIOS.",
                     "title": "STREAM_DISTRIBUTION"
                 },
                 "TARGETS": {
@@ -3275,7 +3368,6 @@
             "required": [
                 "NAME",
                 "TARGETS",
-                "STREAM_DISTRIBUTION",
                 "CONSTRAINTS"
             ],
             "title": "PUMP_SIMULATION",

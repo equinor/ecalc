@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from collections.abc import Sequence
 from enum import StrEnum
 
 from libecalc.common.ddd import value_object
@@ -57,3 +58,8 @@ class TimelinePhaseService:
             return phase.when.get_values(expression_evaluator)
         except ExpressionCannotEvaluateToBooleanValueException as e:
             raise TimelinePhaseCannotEvaluateToBooleanValueException(reference, e.invalid_values) from e
+
+    def is_any_active(self, references: Sequence[str], expression_evaluator: ExpressionEvaluator) -> list[bool]:
+        """Whether at least one of the phases is active in each period of the expression evaluator."""
+        is_active_by_phase = [self.is_active(reference, expression_evaluator) for reference in references]
+        return [any(is_active) for is_active in zip(*is_active_by_phase, strict=True)]

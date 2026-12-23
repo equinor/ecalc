@@ -1,5 +1,6 @@
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from itertools import compress
 from typing import Any, assert_never
 
 from libecalc.common.errors.ecalc_validation_error import EcalcValidationException
@@ -33,12 +34,14 @@ from libecalc.ecalc_model.process.pump.pump_simulation import (
     PumpConstraint,
     PumpIndividualStreamDistributionConfig,
     PumpProblem,
+    PumpScenario,
     PumpSimulation,
     PumpStreamDistributionConfig,
 )
 from libecalc.ecalc_model.process.pump.time_series_liquid_stream import TimeSeriesLiquidStream
 from libecalc.ecalc_model.time_series_configuration import TimeSeriesPressureDropperConfiguration
 from libecalc.ecalc_model.timeline_event import TimelineEventService
+from libecalc.ecalc_model.timeline_phase import TimelinePhaseService
 from libecalc.expression.expression import ExpressionType
 from libecalc.presentation.yaml.domain.expression_time_series_flow_rate import ExpressionTimeSeriesFlowRate
 from libecalc.presentation.yaml.domain.time_series_expression import TimeSeriesExpression
@@ -84,12 +87,14 @@ class PumpSimulationMapper:
         resources: Resources,
         pump_equipment_ids: Mapping[PumpReference, EquipmentId],
         timeline_event_service: TimelineEventService,
+        timeline_phase_service: TimelinePhaseService,
     ):
         self._expression_evaluator = expression_evaluator
         self._references = references
         self._resources = resources
         self._pump_equipment_ids = pump_equipment_ids
         self._timeline_event_service = timeline_event_service
+        self._timeline_phase_service = timeline_phase_service
 
     def map_pump_simulation(
         self, yaml_pump_simulation: YamlPumpSimulation
@@ -114,9 +119,7 @@ class PumpSimulationMapper:
 
         return pump_pipelines, PumpSimulation(
             name=yaml_pump_simulation.name,
-            stream_distribution=self._map_stream_distribution(
-                yaml_pump_simulation.stream_distribution, pump_pipeline_id_by_target
-            ),
+            scenarios=self._map_scenarios(yaml_pump_simulation, pump_pipeline_id_by_target),
             pump_problems=pump_problems,
             process_periods=self._expression_evaluator.get_periods().periods,
             process_configurations=process_configurations,
@@ -317,19 +320,59 @@ class PumpSimulationMapper:
             for control in controls
         ]
 
-    def _map_stream_distribution(
+    def _map_scenarios(
         self,
-        yaml_stream_distribution: YamlPumpCommonStreamDistribution | YamlPumpIndividualStreamDistribution,
+        yaml_pump_simulation: YamlPumpSimulation,
         pump_pipeline_id_by_target: Mapping[InstanceReference, ProcessPipelineId],
-    ) -> PumpStreamDistributionConfig:
+    ) -> list[PumpScenario]:
         def get_pump_pipeline_id(target: InstanceReference) -> ProcessPipelineId:
             if target not in pump_pipeline_id_by_target:
                 raise EcalcValidationException(
-                    f"STREAM_DISTRIBUTION has '{target}', which is not one of the TARGETS: "
+                    f"Pump simulation '{yaml_pump_simulation.name}' has '{target}', which is not one of its TARGETS: "
                     f"{', '.join(pump_pipeline_id_by_target)}."
                 )
             return pump_pipeline_id_by_target[target]
 
+        yaml_scenarios = yaml_pump_simulation.scenarios
+        yaml_stream_distribution = yaml_pump_simulation.stream_distribution
+        if (yaml_scenarios is None) == (yaml_stream_distribution is None):
+            raise EcalcValidationException(
+                f"Pump simulation '{yaml_pump_simulation.name}' must have either STREAM_DISTRIBUTION or SCENARIOS."
+            )
+
+        periods = self._expression_evaluator.get_periods().periods
+        if yaml_scenarios is None:
+            return [
+                PumpScenario(
+                    name=yaml_pump_simulation.name,
+                    periods=periods,
+                    stream_distribution=self._map_stream_distribution(yaml_stream_distribution, get_pump_pipeline_id),
+                )
+            ]
+        return [
+            PumpScenario(
+                name=yaml_scenario.name,
+                periods=list(
+                    compress(
+                        periods,
+                        self._timeline_phase_service.is_any_active(
+                            yaml_scenario.active_when, self._expression_evaluator
+                        ),
+                    )
+                ),
+                stream_distribution=self._map_stream_distribution(
+                    yaml_scenario.stream_distribution, get_pump_pipeline_id
+                ),
+                inactive=[get_pump_pipeline_id(target) for target in yaml_scenario.inactive or []],
+            )
+            for yaml_scenario in yaml_scenarios
+        ]
+
+    def _map_stream_distribution(
+        self,
+        yaml_stream_distribution: YamlPumpCommonStreamDistribution | YamlPumpIndividualStreamDistribution | None,
+        get_pump_pipeline_id: Callable[[InstanceReference], ProcessPipelineId],
+    ) -> PumpStreamDistributionConfig | None:
         match yaml_stream_distribution:
             case YamlPumpCommonStreamDistribution():
                 return PumpCommonStreamDistributionConfig(
@@ -352,6 +395,8 @@ class PumpSimulationMapper:
                         for target, inlet_stream in yaml_stream_distribution.inlet_streams.items()
                     }
                 )
+            case None:
+                return None
             case _:
                 assert_never(yaml_stream_distribution)
 

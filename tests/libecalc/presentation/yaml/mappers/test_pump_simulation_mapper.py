@@ -229,7 +229,8 @@ def test_maps_pump_simulation(model_factory):
     )
     assert pump_a_problem.get_choke_pressure_control_id() is None
 
-    stream_distribution = simulation.get_stream_distribution()
+    [scenario] = simulation.get_scenarios()
+    stream_distribution = scenario.stream_distribution
     assert isinstance(stream_distribution, PumpCommonStreamDistributionConfig)
     assert stream_distribution.inlet_stream.volumetric_rate_m3_per_day.get_stream_day_values() == [12000.0, 12000.0]
     assert [setting.get_rate_fraction_values() for setting in stream_distribution.settings] == [
@@ -254,7 +255,8 @@ def test_maps_rate_fractions_to_their_own_pipeline_when_targets_are_in_another_o
 
     (line_b, line_a), [simulation] = model_factory(model_data).get_pump_simulations()
 
-    [setting] = simulation.get_stream_distribution().settings
+    [scenario] = simulation.get_scenarios()
+    [setting] = scenario.stream_distribution.settings
     assert setting.get_rate_fraction_values() == {line_a.get_id(): [1.0, 1.0], line_b.get_id(): [0.0, 0.0]}
 
 
@@ -268,7 +270,8 @@ def test_maps_individual_streams(model_factory):
 
     (line_b, line_a), [simulation] = model_factory(model_data).get_pump_simulations()
 
-    stream_distribution = simulation.get_stream_distribution()
+    [scenario] = simulation.get_scenarios()
+    stream_distribution = scenario.stream_distribution
     assert isinstance(stream_distribution, PumpIndividualStreamDistributionConfig)
     assert {
         pump_pipeline_id: stream.volumetric_rate_m3_per_day.get_stream_day_values()
@@ -428,14 +431,34 @@ def test_rejects_constraint_for_unknown_process_unit(model_factory):
     assert f"PROCESS_UNIT '{PUMP_B}', which is not a pump in the pipeline" in _invalid(model_data, model_factory)
 
 
-def test_rejects_a_stream_distribution_for_an_unknown_target(model_factory):
+def test_rejects_an_inactive_pump_pipeline_that_is_not_a_target(model_factory):
     model_data = _model_data()
     [setting, *_] = model_data["PUMP_SIMULATIONS"][0]["STREAM_DISTRIBUTION"]["SETTINGS"]
     setting["INACTIVE"] = ["unknown_line"]
 
-    assert "STREAM_DISTRIBUTION has 'unknown_line', which is not one of the TARGETS" in _invalid(
-        model_data, model_factory
-    )
+    assert "'unknown_line', which is not one of its TARGETS" in _invalid(model_data, model_factory)
+
+
+def test_rejects_two_scenarios_with_one_name(model_factory):
+    model_data = _model_data()
+    model_data["TIMELINE"]["PHASES"] = {"always": {"TYPE": "PRODUCTION", "WHEN": "$var.rate > 0"}}
+    [simulation] = model_data["PUMP_SIMULATIONS"]
+    del simulation["STREAM_DISTRIBUTION"]
+    simulation["SCENARIOS"] = [{"NAME": "off", "ACTIVE_WHEN": ["always"], "INACTIVE": [LINE_A, LINE_B]}] * 2
+
+    assert "scenario names must be unique, got duplicate 'off'" in _invalid(model_data, model_factory)
+
+
+@pytest.mark.parametrize("has_both", [True, False])
+def test_requires_either_a_stream_distribution_or_scenarios(model_factory, has_both):
+    model_data = _model_data()
+    [simulation] = model_data["PUMP_SIMULATIONS"]
+    if has_both:
+        simulation["SCENARIOS"] = [{"NAME": "off", "ACTIVE_WHEN": ["always"], "INACTIVE": [LINE_A, LINE_B]}]
+    else:
+        del simulation["STREAM_DISTRIBUTION"]
+
+    assert "must have either STREAM_DISTRIBUTION or SCENARIOS" in _invalid(model_data, model_factory)
 
 
 def test_rejects_unknown_pump_model(model_factory):

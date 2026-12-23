@@ -1,4 +1,4 @@
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from typing import Final, NewType, Self, assert_never
 from uuid import UUID
@@ -88,6 +88,30 @@ type PumpStreamDistributionConfig = PumpCommonStreamDistributionConfig | PumpInd
 
 
 @value_object
+class PumpScenario:
+    """The stream distribution of some of the periods, and the pump pipelines that are off in all of them.
+
+    ``stream_distribution`` is ``None`` when every pump pipeline is off.
+    """
+
+    name: str
+    periods: Sequence[Period]
+    stream_distribution: PumpStreamDistributionConfig | None
+    inactive: Sequence[ProcessPipelineId] = ()
+
+    def get_inlet_streams(self) -> list[TimeSeriesLiquidStream]:
+        match self.stream_distribution:
+            case PumpCommonStreamDistributionConfig():
+                return [self.stream_distribution.inlet_stream]
+            case PumpIndividualStreamDistributionConfig():
+                return list(self.stream_distribution.inlet_streams.values())
+            case None:
+                return []
+            case _:
+                assert_never(self.stream_distribution)
+
+
+@value_object
 class PumpConstraint:
     outlet_pressure: TimeSeriesExpression
     target_process_unit_id: ProcessUnitId
@@ -136,7 +160,7 @@ class PumpSimulation(Entity[PumpSimulationId]):
     def __init__(
         self,
         name: str,
-        stream_distribution: PumpStreamDistributionConfig,
+        scenarios: Sequence[PumpScenario],
         pump_problems: PumpProblems,
         process_periods: Sequence[Period],
         pump_simulation_id: PumpSimulationId | None = None,
@@ -145,14 +169,14 @@ class PumpSimulation(Entity[PumpSimulationId]):
         ]
         | None = None,
     ):
-        PumpSimulation._validate(name, stream_distribution, pump_problems, process_periods)
+        PumpSimulation._validate(name, scenarios, pump_problems, process_periods)
         process_configurations = process_configurations or {}
         PumpSimulation._validate_process_configurations(name, pump_problems, process_configurations)
         self._process_configurations = {
             pipeline_id: dict(configurations) for pipeline_id, configurations in process_configurations.items()
         }
         self._name = name
-        self._stream_distribution = stream_distribution
+        self._scenarios = list(scenarios)
         self._pump_problems = {pipeline_id: list(problems) for pipeline_id, problems in pump_problems.items()}
         self._process_periods = list(process_periods)
         self._id: Final[PumpSimulationId] = pump_simulation_id or PumpSimulation._create_id()
@@ -160,7 +184,7 @@ class PumpSimulation(Entity[PumpSimulationId]):
     @staticmethod
     def _validate(
         name: str,
-        stream_distribution: PumpStreamDistributionConfig,
+        scenarios: Sequence[PumpScenario],
         pump_problems: PumpProblems,
         process_periods: Sequence[Period],
     ) -> None:
@@ -184,49 +208,74 @@ class PumpSimulation(Entity[PumpSimulationId]):
         all_problems = [problem for problems in pump_problems.values() for problem in problems]
         require_unique((problem.get_id() for problem in all_problems), f"{subject} pump problem ids")
 
-        PumpSimulation._validate_streams_match_pump_pipelines(subject, stream_distribution, pump_pipeline_ids)
+        PumpSimulation._validate_one_scenario_per_period(subject, scenarios, process_periods)
+        for scenario in scenarios:
+            PumpSimulation._validate_each_pump_pipeline_is_active_or_inactive(
+                subject if len(scenarios) == 1 else f"{subject} scenario '{scenario.name}'",
+                scenario,
+                pump_pipeline_ids,
+            )
 
         for problem in all_problems:
             require_periods(
                 problem.get_constraint().outlet_pressure.get_periods(), process_periods, f"{subject} outlet pressure"
             )
-        for inlet_stream in PumpSimulation._inlet_streams(stream_distribution):
-            require_periods(inlet_stream.get_periods(), process_periods, f"{subject} inlet stream")
+        for scenario in scenarios:
+            for inlet_stream in scenario.get_inlet_streams():
+                require_periods(inlet_stream.get_periods(), process_periods, f"{subject} inlet stream")
 
-        may_run = PumpSimulation._may_run(stream_distribution, pump_pipeline_ids)
+        running_periods = PumpSimulation._get_running_periods(scenarios)
         for pump_pipeline_id, problems in pump_problems.items():
             for problem in problems:
                 outlet_pressure = problem.get_constraint().outlet_pressure
-                for period, value, running in zip(
-                    process_periods, outlet_pressure.get_masked_values(), may_run[pump_pipeline_id], strict=True
-                ):
-                    if running and not value > 0:
+                for period, value in outlet_pressure.get_masked_items().items():
+                    if period in running_periods[pump_pipeline_id] and not value > 0:
                         raise InvalidEcalcModelException(
                             f"{subject} outlet pressure [bara] must be greater than 0 when the pump runs, got {value} "
                             f"in {period} for '{outlet_pressure.get_original_expression()}'."
                         )
 
     @staticmethod
-    def _validate_streams_match_pump_pipelines(
-        subject: str,
-        stream_distribution: PumpStreamDistributionConfig,
-        pump_pipeline_ids: Sequence[ProcessPipelineId],
+    def _validate_one_scenario_per_period(
+        subject: str, scenarios: Sequence[PumpScenario], process_periods: Sequence[Period]
     ) -> None:
-        match stream_distribution:
-            case PumpCommonStreamDistributionConfig():
-                for setting_number, setting in enumerate(stream_distribution.settings, start=1):
-                    if Counter([*setting.rate_fractions, *setting.inactive]) != Counter(pump_pipeline_ids):
-                        raise InvalidEcalcModelException(
-                            f"{subject} must have each of its pump pipelines either with a rate fraction or inactive "
-                            f"in common stream setting {setting_number}."
-                        )
-            case PumpIndividualStreamDistributionConfig():
-                if set(stream_distribution.inlet_streams) != set(pump_pipeline_ids):
-                    raise InvalidEcalcModelException(
-                        f"{subject} must have one inlet stream for each of its pump pipelines."
-                    )
+        require_unique((scenario.name for scenario in scenarios), f"{subject} scenario names")
+        names_by_period: dict[Period, list[str]] = defaultdict(list)
+        for scenario in scenarios:
+            for period in scenario.periods:
+                names_by_period[period].append(scenario.name)
+        for period in process_periods:
+            active = names_by_period[period]
+            date_range = f"{period.start.date().isoformat()} to {period.end.date().isoformat()}"
+            if len(active) > 1:
+                raise InvalidEcalcModelException(
+                    f"{subject} has the scenarios {' and '.join(active)} active at the same time from {date_range}."
+                )
+            if not active:
+                raise InvalidEcalcModelException(f"{subject} has no active scenario from {date_range}.")
+        require_periods(sorted(names_by_period), process_periods, f"{subject} scenarios")
+
+    @staticmethod
+    def _validate_each_pump_pipeline_is_active_or_inactive(
+        subject: str, scenario: PumpScenario, pump_pipeline_ids: Sequence[ProcessPipelineId]
+    ) -> None:
+        match scenario.stream_distribution:
+            case PumpCommonStreamDistributionConfig(settings=settings):
+                pump_pipelines_by_place = {
+                    f" in common stream setting {setting_number}": [*setting.rate_fractions, *setting.inactive]
+                    for setting_number, setting in enumerate(settings, start=1)
+                }
+            case PumpIndividualStreamDistributionConfig(inlet_streams=inlet_streams):
+                pump_pipelines_by_place = {"": list(inlet_streams)}
+            case None:
+                pump_pipelines_by_place = {"": []}
             case _:
-                assert_never(stream_distribution)
+                assert_never(scenario.stream_distribution)
+        for place, pump_pipelines in pump_pipelines_by_place.items():
+            if Counter([*scenario.inactive, *pump_pipelines]) != Counter(pump_pipeline_ids):
+                raise InvalidEcalcModelException(
+                    f"{subject} must have each of its pump pipelines exactly once, with a stream or as inactive{place}."
+                )
 
     @staticmethod
     def _validate_process_configurations(
@@ -244,42 +293,40 @@ class PumpSimulation(Entity[PumpSimulationId]):
                 )
 
     @staticmethod
-    def _inlet_streams(stream_distribution: PumpStreamDistributionConfig) -> list[TimeSeriesLiquidStream]:
-        match stream_distribution:
-            case PumpCommonStreamDistributionConfig():
-                return [stream_distribution.inlet_stream]
-            case PumpIndividualStreamDistributionConfig():
-                return list(stream_distribution.inlet_streams.values())
-            case _:
-                assert_never(stream_distribution)
+    def _get_running_periods(scenarios: Sequence[PumpScenario]) -> dict[ProcessPipelineId, set[Period]]:
+        """The periods where each pump pipeline has a rate, in any setting of the scenario of the period."""
+        running_periods: dict[ProcessPipelineId, set[Period]] = defaultdict(set)
+        for scenario in scenarios:
+            for pump_pipeline_id, rates in PumpSimulation._get_rates(scenario.stream_distribution):
+                running_periods[pump_pipeline_id].update(period for period in scenario.periods if rates[period] > 0)
+        return running_periods
 
     @staticmethod
-    def _may_run(
-        stream_distribution: PumpStreamDistributionConfig,
-        pump_pipeline_ids: Sequence[ProcessPipelineId],
-    ) -> dict[ProcessPipelineId, list[bool]]:
+    def _get_rates(
+        stream_distribution: PumpStreamDistributionConfig | None,
+    ) -> list[tuple[ProcessPipelineId, dict[Period, float]]]:
+        """The rate by period of each pump pipeline, once for each setting where it is active."""
         match stream_distribution:
-            case PumpIndividualStreamDistributionConfig():
-                return {
-                    pump_pipeline_id: [
-                        rate > 0 for rate in inlet_stream.volumetric_rate_m3_per_day.get_stream_day_values()
-                    ]
-                    for pump_pipeline_id, inlet_stream in stream_distribution.inlet_streams.items()
-                }
-            case PumpCommonStreamDistributionConfig():
-                inlet_rates = stream_distribution.inlet_stream.volumetric_rate_m3_per_day.get_stream_day_values()
-                fraction_values = [setting.get_rate_fraction_values() for setting in stream_distribution.settings]
-                return {
-                    pump_pipeline_id: [
-                        inlet_rate > 0
-                        and any(
-                            pump_pipeline_id in fractions and fractions[pump_pipeline_id][period] > 0
-                            for fractions in fraction_values
-                        )
-                        for period, inlet_rate in enumerate(inlet_rates)
-                    ]
-                    for pump_pipeline_id in pump_pipeline_ids
-                }
+            case PumpCommonStreamDistributionConfig(inlet_stream=inlet_stream, settings=settings):
+                inlet_rates = inlet_stream.get_stream_day_rates()
+                return [
+                    (
+                        pump_pipeline_id,
+                        {
+                            period: inlet_rates[period] * fraction
+                            for period, fraction in rate_fraction.get_masked_items().items()
+                        },
+                    )
+                    for setting in settings
+                    for pump_pipeline_id, rate_fraction in setting.rate_fractions.items()
+                ]
+            case PumpIndividualStreamDistributionConfig(inlet_streams=inlet_streams):
+                return [
+                    (pump_pipeline_id, inlet_stream.get_stream_day_rates())
+                    for pump_pipeline_id, inlet_stream in inlet_streams.items()
+                ]
+            case None:
+                return []
             case _:
                 assert_never(stream_distribution)
 
@@ -293,11 +340,8 @@ class PumpSimulation(Entity[PumpSimulationId]):
     def get_name(self) -> str:
         return self._name
 
-    def get_stream_distribution(self) -> PumpStreamDistributionConfig:
-        return self._stream_distribution
-
-    def get_inlet_streams(self) -> list[TimeSeriesLiquidStream]:
-        return PumpSimulation._inlet_streams(self._stream_distribution)
+    def get_scenarios(self) -> list[PumpScenario]:
+        return list(self._scenarios)
 
     def get_pump_pipeline_ids(self) -> list[ProcessPipelineId]:
         return list(self._pump_problems)
