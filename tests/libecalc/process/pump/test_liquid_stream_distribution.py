@@ -2,11 +2,9 @@ from collections.abc import Sequence
 
 import pytest
 
+from libecalc.common.errors.exceptions import ProgrammingError
 from libecalc.common.units import UnitConstants
-from libecalc.process.pump.exceptions import (
-    MissingStreamDistributionException,
-    StreamDistributionItemMismatchException,
-)
+from libecalc.process.pump.exceptions import MissingStreamDistributionException
 from libecalc.process.pump.liquid_stream import LiquidStream
 from libecalc.process.pump.stream_distribution.liquid_common_stream_distribution import LiquidCommonStreamDistribution
 from libecalc.process.pump.stream_distribution.liquid_individual_stream_distribution import (
@@ -75,6 +73,13 @@ def test_selects_the_first_stream_distribution_where_every_item_is_valid_else_th
     assert stream_distribution.get_streams() == streams
 
 
+def test_an_item_without_a_stream_is_left_out():
+    index, streams = _priorities([[600.0], [300.0, 300.0]]).select()
+
+    assert index == 0
+    assert streams == {"a": _stream(600.0)}
+
+
 def test_common_stream_is_divided_by_the_rate_fractions():
     stream_distribution = LiquidCommonStreamDistribution(
         inlet_stream=_stream(1200.0, pressure_bara=7.0), rate_fractions={"a": 0.25, "b": 0.75, "c": 0.0}
@@ -89,13 +94,17 @@ def test_common_stream_is_divided_by_the_rate_fractions():
     assert [stream.density_kg_per_m3 for stream in streams.values()] == [DENSITY_KG_PER_M3] * 3
 
 
-@pytest.mark.parametrize(
-    "rates_m3_per_hour_by_distribution, exception",
-    [
-        pytest.param([], MissingStreamDistributionException, id="no stream distribution"),
-        pytest.param([[600.0, 0.0], [600.0]], StreamDistributionItemMismatchException, id="not one stream per item"),
-    ],
-)
-def test_rejects_stream_distributions_that_do_not_match_the_items(rates_m3_per_hour_by_distribution, exception):
-    with pytest.raises(exception):
-        _priorities(rates_m3_per_hour_by_distribution)
+def test_requires_a_stream_distribution():
+    with pytest.raises(MissingStreamDistributionException):
+        _priorities([])
+
+
+def test_rejects_a_stream_for_an_unknown_item_in_the_last_stream_distribution():
+    with pytest.raises(ProgrammingError, match="unknown items: \\['b'\\]"):
+        LiquidPrioritiesStreamDistribution(
+            stream_distributions=[
+                LiquidIndividualStreamDistribution({"a": _stream(600.0)}),
+                LiquidIndividualStreamDistribution({"a": _stream(300.0), "b": _stream(300.0)}),
+            ],
+            items={"a": StubItem()},
+        )

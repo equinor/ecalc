@@ -8,6 +8,7 @@ from libecalc.fixtures.cases.nextgen.reference_model.water_injection import (
     water_injection,
 )
 from libecalc.presentation.yaml.yaml_types.components.yaml_asset import YamlNextgenAsset
+from libecalc.presentation.yaml.yaml_types.pump.yaml_pump_simulation import YamlPumpCommonStreamSetting
 from libecalc.presentation.yaml.yaml_types.yaml_variable import YamlSingleVariable
 from libecalc.testing.energy_builders import YamlElectricalSourceBuilder, YamlEnergyNetworkBuilder
 from libecalc.testing.process_builders import YamlDefinitionsBuilder
@@ -27,7 +28,7 @@ def _water_injection() -> Contribution:
     )
     pumps = water_injection(
         lines=[PumpLine(pump="injection_pump", pipeline="injection_line", outlet_pressure=200)],
-        rate_fractions=[{"injection_line": 1.0}],
+        settings=[YamlPumpCommonStreamSetting(rate_fractions={"injection_line": 1.0})],
         power_input=ELECTRICAL_SOURCE,
     )
     return compose([grid, pumps])

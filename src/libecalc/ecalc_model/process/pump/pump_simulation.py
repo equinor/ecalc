@@ -1,3 +1,4 @@
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from typing import Final, NewType, Self, assert_never
 from uuid import UUID
@@ -24,7 +25,10 @@ _RATE_FRACTION_TOLERANCE = 1e-9
 
 @value_object
 class PumpCommonStreamSettings:
+    """The rate fraction of each active pump pipeline, and the pump pipelines that are off."""
+
     rate_fractions: dict[ProcessPipelineId, TimeSeriesExpression]
+    inactive: Sequence[ProcessPipelineId] = ()
 
     def __post_init__(self) -> None:
         if not self.rate_fractions:
@@ -180,7 +184,7 @@ class PumpSimulation(Entity[PumpSimulationId]):
         all_problems = [problem for problems in pump_problems.values() for problem in problems]
         require_unique((problem.get_id() for problem in all_problems), f"{subject} pump problem ids")
 
-        PumpSimulation._validate_one_stream_per_pump_pipeline(subject, stream_distribution, pump_pipeline_ids)
+        PumpSimulation._validate_streams_match_pump_pipelines(subject, stream_distribution, pump_pipeline_ids)
 
         for problem in all_problems:
             require_periods(
@@ -203,18 +207,18 @@ class PumpSimulation(Entity[PumpSimulationId]):
                         )
 
     @staticmethod
-    def _validate_one_stream_per_pump_pipeline(
+    def _validate_streams_match_pump_pipelines(
         subject: str,
         stream_distribution: PumpStreamDistributionConfig,
         pump_pipeline_ids: Sequence[ProcessPipelineId],
     ) -> None:
         match stream_distribution:
             case PumpCommonStreamDistributionConfig():
-                for setting in stream_distribution.settings:
-                    if set(setting.rate_fractions) != set(pump_pipeline_ids):
+                for setting_number, setting in enumerate(stream_distribution.settings, start=1):
+                    if Counter([*setting.rate_fractions, *setting.inactive]) != Counter(pump_pipeline_ids):
                         raise InvalidEcalcModelException(
-                            f"{subject} must have one rate fraction for each of its pump pipelines in every common "
-                            "stream setting."
+                            f"{subject} must have each of its pump pipelines either with a rate fraction or inactive "
+                            f"in common stream setting {setting_number}."
                         )
             case PumpIndividualStreamDistributionConfig():
                 if set(stream_distribution.inlet_streams) != set(pump_pipeline_ids):
@@ -267,7 +271,11 @@ class PumpSimulation(Entity[PumpSimulationId]):
                 fraction_values = [setting.get_rate_fraction_values() for setting in stream_distribution.settings]
                 return {
                     pump_pipeline_id: [
-                        inlet_rate > 0 and any(fractions[pump_pipeline_id][period] > 0 for fractions in fraction_values)
+                        inlet_rate > 0
+                        and any(
+                            pump_pipeline_id in fractions and fractions[pump_pipeline_id][period] > 0
+                            for fractions in fraction_values
+                        )
                         for period, inlet_rate in enumerate(inlet_rates)
                     ]
                     for pump_pipeline_id in pump_pipeline_ids

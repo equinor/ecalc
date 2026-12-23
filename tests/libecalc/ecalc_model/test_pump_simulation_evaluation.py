@@ -54,14 +54,19 @@ class PipelineSummary:
 
 @dataclass(frozen=True, kw_only=True)
 class PeriodSummary:
+    """``pipelines`` has the active pump pipelines, and ``inactive`` the names of the others."""
+
     selected_setting_index: int
     is_valid: bool
     pipelines: list[PipelineSummary]
+    inactive: tuple[str, ...] = ()
 
 
 def _summarise(period_result: PumpSimulationPeriodResult, pump_pipelines: Sequence[PumpPipeline]) -> PeriodSummary:
+    inactive_ids = period_result.inactive_pump_pipeline_ids
+    active_pipelines = [pump_pipeline for pump_pipeline in pump_pipelines if pump_pipeline.get_id() not in inactive_ids]
     pipelines = []
-    for pump_pipeline, pipeline_result in zip(pump_pipelines, period_result.pipeline_results, strict=True):
+    for pump_pipeline, pipeline_result in zip(active_pipelines, period_result.pipeline_results, strict=True):
         streams = [
             pipeline_result.connection_streams[connection.get_id()]
             for connection in pump_pipeline.get_process_unit_connections()
@@ -88,6 +93,9 @@ def _summarise(period_result: PumpSimulationPeriodResult, pump_pipelines: Sequen
         selected_setting_index=period_result.selected_setting_index,
         is_valid=period_result.is_valid,
         pipelines=pipelines,
+        inactive=tuple(
+            pump_pipeline.get_name() for pump_pipeline in pump_pipelines if pump_pipeline.get_id() in inactive_ids
+        ),
     )
 
 
@@ -165,7 +173,8 @@ PUMP_SIMULATIONS:
           VALUE: SIM;RATE_M3_PER_HOUR {*} 24
           UNIT: M3_PER_DAY
       SETTINGS:
-        - RATE_FRACTIONS: {line_1: 1, line_2: 0}
+        - RATE_FRACTIONS: {line_1: 1}
+          INACTIVE: [line_2]
         - RATE_FRACTIONS: {line_1: 0.5, line_2: 0.5}
     CONSTRAINTS:
       line_1:
@@ -178,7 +187,7 @@ PUMP_SIMULATIONS:
 
 
 def test_rate_ladder(evaluate_model):
-    """Two single-speed pumps in parallel, one period per rate.
+    """Two single-speed pumps in parallel, one period per rate. ``line_2`` is inactive under the first setting.
 
     The connections of ``line_1`` are those into the mixer, the pump, the splitter, the choke and the outlet.
     ``line_2`` has one into the pressure dropper before them.
@@ -190,13 +199,12 @@ def test_rate_ladder(evaluate_model):
     stopped = PumpSummary(speed_rpm=None)
     running = PumpSummary(speed_rpm=2000.0)
     above_the_maximum_rate = PumpSummary(speed_rpm=2000.0, failure_status=PumpFailureStatus.ABOVE_MAXIMUM_PUMP_RATE)
-    # A stream with no rate passes the pressure dropper unchanged.
-    stopped_line_2 = PipelineSummary([0.0] * 6, [10.0] * 6, [stopped])
     assert periods == [
         PeriodSummary(
             selected_setting_index=0,
             is_valid=True,
-            pipelines=[PipelineSummary([0.0] * 5, [10.0] * 5, [stopped]), stopped_line_2],
+            pipelines=[PipelineSummary([0.0] * 5, [10.0] * 5, [stopped])],
+            inactive=("line_2",),
         ),
         # The pump recirculates up to the chart's minimum rate of 200 m3/h, where the head is 90 bar.
         PeriodSummary(
@@ -204,20 +212,22 @@ def test_rate_ladder(evaluate_model):
             is_valid=True,
             pipelines=[
                 PipelineSummary([100.0, 200.0, 200.0, 100.0, 100.0], [10.0, 10.0, 100.0, 100.0, 60.0], [running]),
-                stopped_line_2,
             ],
+            inactive=("line_2",),
         ),
         # The head is 80 bar, and the choke drops 30 bar.
         PeriodSummary(
             selected_setting_index=0,
             is_valid=True,
-            pipelines=[PipelineSummary([600.0] * 5, [10.0, 10.0, 90.0, 90.0, 60.0], [running]), stopped_line_2],
+            pipelines=[PipelineSummary([600.0] * 5, [10.0, 10.0, 90.0, 90.0, 60.0], [running])],
+            inactive=("line_2",),
         ),
         # The chart's maximum rate, where the head is 60 bar.
         PeriodSummary(
             selected_setting_index=0,
             is_valid=True,
-            pipelines=[PipelineSummary([1000.0] * 5, [10.0, 10.0, 70.0, 70.0, 60.0], [running]), stopped_line_2],
+            pipelines=[PipelineSummary([1000.0] * 5, [10.0, 10.0, 70.0, 70.0, 60.0], [running])],
+            inactive=("line_2",),
         ),
         # One pump is above the chart's maximum rate, so both run at 800 m3/h, where the head is 70 bar.
         PeriodSummary(

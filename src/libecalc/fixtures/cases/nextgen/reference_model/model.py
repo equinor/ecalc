@@ -14,6 +14,7 @@ from libecalc.presentation.yaml.yaml_types.pump.yaml_pump_pipeline import (
     PumpPipelineEventChangeType,
     YamlPumpPipelineChange,
 )
+from libecalc.presentation.yaml.yaml_types.pump.yaml_pump_simulation import YamlPumpCommonStreamSetting
 from libecalc.presentation.yaml.yaml_types.time_series.yaml_time_series import YamlTimeSeriesCollection
 from libecalc.presentation.yaml.yaml_types.yaml_timeline import YamlTimeline
 from libecalc.presentation.yaml.yaml_types.yaml_variable import YamlSingleVariable, YamlVariables
@@ -191,9 +192,11 @@ def _water_injection(upgrades: bool = True) -> Contribution:
                 pressure_drop=4,
             ),
         ],
-        rate_fractions=[
-            {PUMP_PIPELINE_NAMES[0]: 1.0, PUMP_PIPELINE_NAMES[1]: 0.0},
-            {PUMP_PIPELINE_NAMES[0]: 0.5, PUMP_PIPELINE_NAMES[1]: 0.5},
+        settings=[
+            YamlPumpCommonStreamSetting(
+                rate_fractions={PUMP_PIPELINE_NAMES[0]: 1.0}, inactive=[PUMP_PIPELINE_NAMES[1]]
+            ),
+            YamlPumpCommonStreamSetting(rate_fractions={PUMP_PIPELINE_NAMES[0]: 0.5, PUMP_PIPELINE_NAMES[1]: 0.5}),
         ],
         power_input=MAIN_BUS,
         extra_pump_models={UPGRADED_PUMP_MODEL: pump_model(efficiency_gain=4.0)} if upgrades else None,

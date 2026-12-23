@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "kind": "added",
+      "path": [
+        "PUMP_SIMULATIONS",
+        "STREAM_DISTRIBUTION",
+        "COMMON_STREAM",
+        "SETTINGS",
+        "INACTIVE"
+      ],
+      "description": "Pump pipelines that are not used in the setting. They are not simulated, and each target is either INACTIVE or in RATE_FRACTIONS."
+    }
+  ]
+}

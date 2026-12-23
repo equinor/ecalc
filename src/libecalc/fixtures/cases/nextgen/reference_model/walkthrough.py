@@ -24,8 +24,9 @@ _STEPS = [
     ),
     (
         "Water injection",
-        "Add pumps with pipelines, powered from the main bus. The rate is split between the two "
-        "injection lines with rate fractions.",
+        "Add pumps with pipelines, powered from the main bus. The first setting runs one injection line and "
+        "has the other one `INACTIVE`. When one pump cannot take the whole rate, the next setting splits it "
+        "between the two lines with rate fractions.",
     ),
     (
         "Gas export",

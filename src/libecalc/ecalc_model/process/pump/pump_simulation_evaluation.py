@@ -70,14 +70,16 @@ class PumpSimulationPipelineResult:
 
 @value_object
 class PumpSimulationPeriodResult:
-    """The selected setting for one period and the result of every pump pipeline under it.
+    """The selected setting for one period and the result of every active pump pipeline under it.
 
-    ``pipeline_results`` is in the order of ``PumpSimulation.get_pump_pipeline_ids()``.
+    ``pipeline_results`` is in the order of ``PumpSimulation.get_pump_pipeline_ids()``. A pump pipeline that is
+    inactive under the setting is in ``inactive_pump_pipeline_ids`` and has no result.
     """
 
     period: Period
     selected_setting_index: int
     pipeline_results: Sequence[PumpSimulationPipelineResult]
+    inactive_pump_pipeline_ids: frozenset[ProcessPipelineId]
 
     @property
     def is_valid(self) -> bool:
@@ -97,13 +99,13 @@ class PumpSimulationResult:
 def evaluate_pump_simulation(
     pump_simulation: PumpSimulation, pump_pipelines: Sequence[PumpPipeline]
 ) -> PumpSimulationResult:
-    """Evaluate every pump pipeline of the simulation for every period.
+    """Evaluate the active pump pipelines of the simulation for every period.
 
     ``pump_pipelines`` holds at least the pipelines of the simulation, which has their ids.
 
-    With a common stream, the setting of a period is the first one where every pump problem is valid, else
-    the last one. With individual streams there is one setting. A pump outside its chart gives a flagged
-    result, not an exception.
+    With a common stream, the setting of a period is the first one where every pump problem of its active
+    pipelines is valid, else the last one. With individual streams there is one setting. A pump outside its
+    chart gives a flagged result, not an exception.
     """
     pipelines = _get_pump_pipelines(pump_simulation, pump_pipelines)
     _reject_pump_in_several_pipelines(pump_simulation, pipelines)
@@ -351,7 +353,12 @@ def _evaluate_period(
     return PumpSimulationPeriodResult(
         period=period,
         selected_setting_index=selected_setting_index,
-        pipeline_results=tuple(pipeline.evaluate(streams[pipeline_id]) for pipeline_id, pipeline in pipelines.items()),
+        pipeline_results=tuple(
+            pipeline.evaluate(streams[pipeline_id])
+            for pipeline_id, pipeline in pipelines.items()
+            if pipeline_id in streams
+        ),
+        inactive_pump_pipeline_ids=frozenset(pipelines.keys() - streams.keys()),
     )
 
 

@@ -30,9 +30,12 @@ def pump_problem(pump_problem_factory, pump_pipeline):
 
 @pytest.fixture
 def make_common_distribution(liquid_stream_factory, expression_factory):
-    """A common stream distribution with one setting, which has the given rate fraction for each pump pipeline."""
+    """A common stream distribution with one setting per mapping of rate fractions by pump pipeline.
 
-    def create(fractions: Mapping[ProcessPipelineId, float]) -> PumpCommonStreamDistributionConfig:
+    A pump pipeline with the rate fraction ``None`` is inactive.
+    """
+
+    def create(*fractions_by_setting: Mapping[ProcessPipelineId, float | None]) -> PumpCommonStreamDistributionConfig:
         return PumpCommonStreamDistributionConfig(
             inlet_stream=liquid_stream_factory(),
             settings=[
@@ -40,8 +43,11 @@ def make_common_distribution(liquid_stream_factory, expression_factory):
                     rate_fractions={
                         pump_pipeline_id: expression_factory(fraction)
                         for pump_pipeline_id, fraction in fractions.items()
+                        if fraction is not None
                     },
+                    inactive=[pump_pipeline_id for pump_pipeline_id, fraction in fractions.items() if fraction is None],
                 )
+                for fractions in fractions_by_setting
             ],
         )
 
@@ -83,7 +89,7 @@ def test_pump_simulation_with_a_common_stream_has_one_inlet_stream(
     pump_pipeline_factory, pump_problem_factory, make_common_distribution, periods
 ):
     pipelines = [pump_pipeline_factory(name) for name in ("pump_a", "pump_b")]
-    stream_distribution = make_common_distribution(fractions={pipeline.get_id(): 0.5 for pipeline in pipelines})
+    stream_distribution = make_common_distribution({pipeline.get_id(): 0.5 for pipeline in pipelines})
 
     simulation = PumpSimulation(
         name="a",
@@ -244,24 +250,31 @@ def test_pump_simulation_allows_zero_outlet_pressure_when_not_running(
     )
 
 
-def test_pump_simulation_common_allows_zero_outlet_pressure_without_rate_fraction(
-    pump_pipeline_factory, pump_problem_factory, make_common_distribution, periods
+@pytest.mark.parametrize(
+    "fractions",
+    [
+        pytest.param({"pump_b": 0.0, "pump_a": 1.0}, id="rate fraction of 0"),
+        pytest.param({"pump_b": None, "pump_a": 1.0}, id="inactive"),
+    ],
+)
+def test_pump_simulation_common_allows_zero_outlet_pressure_when_the_pump_never_runs(
+    pump_pipeline_factory, pump_problem_factory, make_common_distribution, periods, fractions
 ):
-    pipelines = [pump_pipeline_factory(name) for name in ("pump_a", "pump_b")]
+    pipelines = {name: pump_pipeline_factory(name) for name in ("pump_a", "pump_b")}
 
     PumpSimulation(
         name="a",
         stream_distribution=make_common_distribution(
-            fractions={pipelines[1].get_id(): 0.0, pipelines[0].get_id(): 1.0}
+            {pipelines[name].get_id(): fraction for name, fraction in fractions.items()}
         ),
         pump_problems=_by_pipeline(
-            pump_problem_factory(pipelines[0]), pump_problem_factory(pipelines[1], outlet_pressure=0)
+            pump_problem_factory(pipelines["pump_a"]), pump_problem_factory(pipelines["pump_b"], outlet_pressure=0)
         ),
         process_periods=periods,
     )
 
 
-def test_pump_simulation_common_requires_positive_outlet_pressure_when_running(
+def test_pump_simulation_common_requires_positive_outlet_pressure_when_running_in_any_setting(
     pump_pipeline_factory, pump_problem_factory, make_common_distribution, periods
 ):
     pipelines = [pump_pipeline_factory(name) for name in ("pump_a", "pump_b")]
@@ -270,7 +283,9 @@ def test_pump_simulation_common_requires_positive_outlet_pressure_when_running(
         PumpSimulation(
             name="a",
             stream_distribution=make_common_distribution(
-                fractions={pipelines[0].get_id(): 0.5, pipelines[1].get_id(): 0.5}
+                {pipelines[0].get_id(): 1.0, pipelines[1].get_id(): None},
+                {pipelines[0].get_id(): 0.5, pipelines[1].get_id(): 0.5},
+                {pipelines[0].get_id(): 1.0, pipelines[1].get_id(): None},
             ),
             pump_problems=_by_pipeline(
                 pump_problem_factory(pipelines[0]), pump_problem_factory(pipelines[1], outlet_pressure=0)
@@ -290,7 +305,7 @@ def test_pump_simulation_common_requires_positive_outlet_pressure_when_running(
 )
 def test_common_stream_settings_rejects_invalid_rate_fractions(make_common_distribution, fractions, message):
     with pytest.raises(InvalidEcalcModelException, match=message):
-        make_common_distribution(fractions={ProcessPipelineId(uuid.uuid4()): fraction for fraction in fractions})
+        make_common_distribution({ProcessPipelineId(uuid.uuid4()): fraction for fraction in fractions})
 
 
 def test_common_stream_distribution_requires_settings(liquid_stream_factory):
@@ -299,40 +314,37 @@ def test_common_stream_distribution_requires_settings(liquid_stream_factory):
 
 
 @pytest.mark.parametrize(
-    "pipelines_by_setting",
+    "active, inactive",
     [
-        pytest.param(
-            [["pump_a", "pump_b"], ["pump_a"]], id="a later setting without a rate fraction for a pump pipeline"
-        ),
-        pytest.param([["pump_a", "pump_c"]], id="the right number of rate fractions, one for another pump pipeline"),
+        pytest.param(["pump_a"], [], id="in neither"),
+        pytest.param(["pump_a", "pump_b"], ["pump_b"], id="in both"),
     ],
 )
-def test_pump_simulation_requires_one_rate_fraction_per_pump_pipeline_in_every_setting(
+def test_pump_simulation_requires_each_pump_pipeline_to_be_either_active_or_inactive_in_every_setting(
     pump_pipeline_factory,
     pump_problem_factory,
     liquid_stream_factory,
     expression_factory,
     periods,
-    pipelines_by_setting,
+    active,
+    inactive,
 ):
-    pipelines = {name: pump_pipeline_factory(name) for name in ("pump_a", "pump_b", "pump_c")}
-    stream_distribution = PumpCommonStreamDistributionConfig(
-        inlet_stream=liquid_stream_factory(),
-        settings=[
-            PumpCommonStreamSettings(
-                rate_fractions={pipelines[name].get_id(): expression_factory(0.3) for name in names}
-            )
-            for names in pipelines_by_setting
-        ],
-    )
+    pipelines = {name: pump_pipeline_factory(name) for name in ("pump_a", "pump_b")}
+    settings = [
+        PumpCommonStreamSettings(
+            rate_fractions={pipelines[name].get_id(): expression_factory(0.5) for name in active_names},
+            inactive=[pipelines[name].get_id() for name in inactive_names],
+        )
+        for active_names, inactive_names in ((["pump_a", "pump_b"], []), (active, inactive))
+    ]
 
-    with pytest.raises(InvalidEcalcModelException, match="one rate fraction for each of its pump pipelines"):
+    with pytest.raises(InvalidEcalcModelException, match="inactive in common stream setting 2"):
         PumpSimulation(
             name="a",
-            stream_distribution=stream_distribution,
-            pump_problems=_by_pipeline(
-                pump_problem_factory(pipelines["pump_a"]), pump_problem_factory(pipelines["pump_b"])
+            stream_distribution=PumpCommonStreamDistributionConfig(
+                inlet_stream=liquid_stream_factory(), settings=settings
             ),
+            pump_problems=_by_pipeline(*(pump_problem_factory(pipeline) for pipeline in pipelines.values())),
             process_periods=periods,
         )
 

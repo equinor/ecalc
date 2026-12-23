@@ -2,17 +2,18 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from libecalc.common.utils.rates import RateType
-from libecalc.presentation.yaml.yaml_types.components.yaml_expression_type import YamlExpressionType
 from libecalc.presentation.yaml.yaml_types.models.yaml_compressor_chart import (
     YamlChartHeadUnits,
     YamlChartUnits,
     YamlEfficiencyUnits,
     YamlRateUnits,
 )
-from libecalc.presentation.yaml.yaml_types.process.yaml_process_references import InstanceReference
 from libecalc.presentation.yaml.yaml_types.pump.yaml_liquid_stream import YamlLiquidStreamRateUnit
 from libecalc.presentation.yaml.yaml_types.pump.yaml_pump_pipeline import YamlPumpPipelineChange
-from libecalc.presentation.yaml.yaml_types.pump.yaml_pump_simulation import YamlPumpPressureControl
+from libecalc.presentation.yaml.yaml_types.pump.yaml_pump_simulation import (
+    YamlPumpCommonStreamSetting,
+    YamlPumpPressureControl,
+)
 from libecalc.presentation.yaml.yaml_types.yaml_shaft import YamlShaft
 from libecalc.testing.energy_builders import YamlDriveTrainBuilder
 from libecalc.testing.pump_builders import (
@@ -105,7 +106,7 @@ def pump_line(line: PumpLine, power_input: str) -> Contribution:
 
 def pump_simulation(
     lines: list[PumpLine],
-    rate_fractions: list[dict[InstanceReference, YamlExpressionType]],
+    settings: list[YamlPumpCommonStreamSetting],
     rate_variable: str = WATER_INJECTION_RATE,
 ):
     """A common liquid inlet stream shared between the pump lines, with the outlet pressure of each line."""
@@ -124,10 +125,7 @@ def pump_simulation(
         .validate()
     )
     stream_distribution = (
-        YamlPumpCommonStreamDistributionBuilder()
-        .with_inlet_stream(inlet_stream)
-        .with_rate_fractions(rate_fractions)
-        .validate()
+        YamlPumpCommonStreamDistributionBuilder().with_inlet_stream(inlet_stream).with_settings(settings).validate()
     )
     builder = YamlPumpSimulationBuilder().with_name("water_injection_simulation")
     for line in lines:
@@ -148,7 +146,7 @@ def pump_simulation(
 
 def water_injection(
     lines: list[PumpLine],
-    rate_fractions: list[dict[InstanceReference, YamlExpressionType]],
+    settings: list[YamlPumpCommonStreamSetting],
     power_input: str,
     extra_pump_models: dict[str, Any] | None = None,
     rate_variable: str = WATER_INJECTION_RATE,
@@ -158,6 +156,6 @@ def water_injection(
         [
             *(pump_line(line, power_input) for line in lines),
             pump_models(extra_pump_models),
-            pump_simulation(lines, rate_fractions, rate_variable),
+            pump_simulation(lines, settings, rate_variable),
         ]
     )

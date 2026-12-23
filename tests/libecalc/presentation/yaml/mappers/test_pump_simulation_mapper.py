@@ -428,11 +428,14 @@ def test_rejects_constraint_for_unknown_process_unit(model_factory):
     assert f"PROCESS_UNIT '{PUMP_B}', which is not a pump in the pipeline" in _invalid(model_data, model_factory)
 
 
-def test_requires_a_rate_fraction_for_every_target(model_factory):
+def test_rejects_a_stream_distribution_for_an_unknown_target(model_factory):
     model_data = _model_data()
-    model_data["PUMP_SIMULATIONS"][0]["STREAM_DISTRIBUTION"]["SETTINGS"] = [{"RATE_FRACTIONS": {LINE_A: 1}}]
+    [setting, *_] = model_data["PUMP_SIMULATIONS"][0]["STREAM_DISTRIBUTION"]["SETTINGS"]
+    setting["INACTIVE"] = ["unknown_line"]
 
-    assert f"missing {LINE_B}" in _invalid(model_data, model_factory)
+    assert "STREAM_DISTRIBUTION has 'unknown_line', which is not one of the TARGETS" in _invalid(
+        model_data, model_factory
+    )
 
 
 def test_rejects_unknown_pump_model(model_factory):
