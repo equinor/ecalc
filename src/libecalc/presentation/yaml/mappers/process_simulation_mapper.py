@@ -520,7 +520,10 @@ class ProcessSimulationMapper:
     ) -> list[ProcessScenario]:
         periods = self._expression_evaluator.get_periods().periods
         is_active_by_scenario = {
-            yaml_scenario.name: self._is_scenario_active(yaml_scenario) for yaml_scenario in yaml_scenarios
+            yaml_scenario.name: self._timeline_phase_service.is_any_active(
+                yaml_scenario.active_when, self._expression_evaluator
+            )
+            for yaml_scenario in yaml_scenarios
         }
 
         active_scenarios_per_period = [
@@ -547,14 +550,6 @@ class ProcessSimulationMapper:
             )
             for yaml_scenario in yaml_scenarios
         ]
-
-    def _is_scenario_active(self, yaml_scenario: YamlProcessScenario) -> list[bool]:
-        is_active_by_phase = [
-            self._timeline_phase_service.is_active(phase_reference, self._expression_evaluator)
-            for phase_reference in yaml_scenario.active_when
-        ]
-        # A scenario is active in a period when any of its phases is active.
-        return [any(is_active) for is_active in zip(*is_active_by_phase, strict=True)]
 
     def _map_stream_distribution(
         self,

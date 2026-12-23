@@ -4,6 +4,14 @@
       "kind": "added",
       "path": [
         "PUMP_SIMULATIONS",
+        "SCENARIOS"
+      ],
+      "description": "An alternative to STREAM_DISTRIBUTION. Each scenario is active in the TIMELINE.PHASES listed in ACTIVE_WHEN, can list INACTIVE pump pipelines that are not simulated, and has its own STREAM_DISTRIBUTION for the active ones, with COMMON_STREAM or INDIVIDUAL_STREAMS. STREAM_DISTRIBUTION is left out when all TARGETS are INACTIVE. Exactly one scenario must be active in each period."
+    },
+    {
+      "kind": "added",
+      "path": [
+        "PUMP_SIMULATIONS",
         "STREAM_DISTRIBUTION",
         "COMMON_STREAM",
         "SETTINGS",

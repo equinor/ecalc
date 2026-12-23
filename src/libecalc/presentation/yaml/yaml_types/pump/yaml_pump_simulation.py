@@ -8,6 +8,7 @@ from libecalc.presentation.yaml.yaml_types.components.yaml_expression_type impor
 from libecalc.presentation.yaml.yaml_types.process.yaml_process_references import InstanceReference
 from libecalc.presentation.yaml.yaml_types.pump.yaml_liquid_stream import YamlLiquidInletStream
 from libecalc.presentation.yaml.yaml_types.yaml_pump import PumpReference
+from libecalc.presentation.yaml.yaml_types.yaml_timeline import TimelinePhaseReference
 
 
 class YamlPumpCommonStreamSetting(YamlBase):
@@ -26,7 +27,8 @@ class YamlPumpCommonStreamSetting(YamlBase):
         Field(
             title="INACTIVE",
             description="Targets that are off under this setting. They get no stream and are not simulated. "
-            "Each target in TARGETS is either in RATE_FRACTIONS or in INACTIVE.",
+            "Each target is either in RATE_FRACTIONS or in INACTIVE, except the ones that are INACTIVE in the "
+            "scenario.",
         ),
     ] = None
 
@@ -57,7 +59,7 @@ class YamlPumpIndividualStreamDistribution(YamlBase):
         dict[InstanceReference, YamlLiquidInletStream],
         Field(
             title="INLET_STREAMS",
-            description="The inlet stream of each target. Key is the pump pipeline name in TARGETS.",
+            description="The inlet stream of each active target. Key is the pump pipeline name in TARGETS.",
         ),
     ]
 
@@ -102,6 +104,37 @@ class YamlPumpConstraint(YamlBase):
     ] = YamlPumpPressureControl.NONE
 
 
+class YamlPumpScenario(YamlBase):
+    model_config = ConfigDict(title="PUMP_SCENARIO")
+
+    name: Annotated[str, Field(title="NAME", description="Name of the scenario.")]
+    active_when: Annotated[
+        list[TimelinePhaseReference],
+        Field(
+            title="ACTIVE_WHEN",
+            description="Phases in TIMELINE.PHASES where the scenario is used. The scenario is active in a period "
+            "when any of the phases is active. Exactly one scenario must be active in each period.",
+            min_length=1,
+        ),
+    ]
+    inactive: Annotated[
+        list[InstanceReference] | None,
+        Field(
+            title="INACTIVE",
+            description="Targets that are off in this scenario. They get no stream and are not simulated, and are "
+            "left out of the STREAM_DISTRIBUTION of the scenario.",
+        ),
+    ] = None
+    stream_distribution: Annotated[
+        YamlPumpStreamDistribution | None,
+        Field(
+            title="STREAM_DISTRIBUTION",
+            description="How the inlet rate is distributed over the active targets in this scenario. Left out when "
+            "all TARGETS are INACTIVE.",
+        ),
+    ] = None
+
+
 class YamlPumpSimulation(YamlBase):
     model_config = ConfigDict(title="PUMP_SIMULATION")
 
@@ -111,9 +144,22 @@ class YamlPumpSimulation(YamlBase):
         Field(title="TARGETS", description="The pump pipelines in PUMP_PIPELINES to simulate together."),
     ]
     stream_distribution: Annotated[
-        YamlPumpStreamDistribution,
-        Field(title="STREAM_DISTRIBUTION", description="How the inlet rate is distributed over the targets."),
-    ]
+        YamlPumpStreamDistribution | None,
+        Field(
+            title="STREAM_DISTRIBUTION",
+            description="How the inlet rate is distributed over the targets. Use either STREAM_DISTRIBUTION or "
+            "SCENARIOS.",
+        ),
+    ] = None
+    scenarios: Annotated[
+        list[YamlPumpScenario] | None,
+        Field(
+            title="SCENARIOS",
+            description="Use instead of STREAM_DISTRIBUTION when pumps are off or the inlet rate is distributed "
+            "differently in different phases. Each scenario has its own STREAM_DISTRIBUTION.",
+            min_length=1,
+        ),
+    ] = None
     constraints: Annotated[
         dict[InstanceReference, list[YamlPumpConstraint]],
         Field(title="CONSTRAINTS", description="Constraints per target. Key is the pump pipeline name."),

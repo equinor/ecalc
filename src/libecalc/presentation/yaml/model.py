@@ -322,7 +322,14 @@ class YamlModel:
     ) -> tuple[list[PumpPipeline], PumpSimulation]:
         yaml_keys = ("PUMP_SIMULATIONS", yaml_pump_simulation.name)
         yaml_pump_simulation, reference_objects, expression_evaluator = self._resolve_simulation(
-            yaml_pump_simulation, yaml_keys, context
+            yaml_pump_simulation,
+            yaml_keys,
+            context,
+            timeline_phase_references=[
+                phase_reference
+                for scenario in yaml_pump_simulation.scenarios or []
+                for phase_reference in scenario.active_when
+            ],
         )
         mapper = PumpSimulationMapper(
             expression_evaluator=expression_evaluator,
@@ -330,6 +337,7 @@ class YamlModel:
             resources=context.facility_resources,
             pump_equipment_ids=self._get_pump_equipment_ids(),
             timeline_event_service=context.timeline_event_service,
+            timeline_phase_service=context.timeline_phase_service,
         )
         with self._simulation_errors(yaml_keys):
             return mapper.map_pump_simulation(yaml_pump_simulation)

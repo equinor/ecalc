@@ -22,3 +22,7 @@ class TimeSeriesLiquidStream:
 
     def get_periods(self) -> list[Period]:
         return self.volumetric_rate_m3_per_day.get_periods().periods
+
+    def get_stream_day_rates(self) -> dict[Period, float]:
+        """The volumetric rate [m3/day] in each period."""
+        return dict(zip(self.get_periods(), self.volumetric_rate_m3_per_day.get_stream_day_values(), strict=True))
