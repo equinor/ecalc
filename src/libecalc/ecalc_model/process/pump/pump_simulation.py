@@ -27,17 +27,17 @@ _RATE_FRACTION_TOLERANCE = 1e-9
 
 @value_object
 class PumpCommonStreamSettings:
-    rate_fractions: list[TimeSeriesExpression]
+    rate_fractions: dict[ProcessPipelineId, TimeSeriesExpression]
     overflow: list[Overflow[ProcessPipelineId]]
 
     def __post_init__(self) -> None:
         if not self.rate_fractions:
             raise InvalidEcalcModelException("Pump common stream settings must have at least one rate fraction.")
-        periods = self.rate_fractions[0].get_periods()
-        for rate_fraction in self.rate_fractions:
+        periods = self.get_periods()
+        for rate_fraction in self.rate_fractions.values():
             if rate_fraction.get_periods() != periods:
                 raise InvalidEcalcModelException("Pump rate fractions must be defined for the same periods.")
-        for period, fractions in zip(periods, zip(*self.get_rate_fraction_values(), strict=True), strict=True):
+        for period, fractions in zip(periods, zip(*self.get_rate_fraction_values().values(), strict=True), strict=True):
             if any(not 0 <= fraction <= 1 for fraction in fractions):
                 raise InvalidEcalcModelException(
                     f"Pump rate fractions must be between 0 and 1, got {fractions} in {period}."
@@ -57,10 +57,13 @@ class PumpCommonStreamSettings:
             raise InvalidEcalcModelException("Pump overflow must not be cyclic.")
 
     def get_periods(self) -> list[Period]:
-        return self.rate_fractions[0].get_periods()
+        return next(iter(self.rate_fractions.values())).get_periods()
 
-    def get_rate_fraction_values(self) -> list[list[float]]:
-        return [rate_fraction.get_masked_values() for rate_fraction in self.rate_fractions]
+    def get_rate_fraction_values(self) -> dict[ProcessPipelineId, list[float]]:
+        return {
+            pump_pipeline_id: rate_fraction.get_masked_values()
+            for pump_pipeline_id, rate_fraction in self.rate_fractions.items()
+        }
 
 
 @value_object
@@ -71,34 +74,23 @@ class PumpCommonStreamDistributionConfig:
     def __post_init__(self) -> None:
         if not self.settings:
             raise InvalidEcalcModelException("Pump common stream distribution must have at least one setting.")
-        number_of_rate_fractions = {len(setting.rate_fractions) for setting in self.settings}
-        if len(number_of_rate_fractions) != 1:
-            raise InvalidEcalcModelException(
-                "Every pump common stream setting must have the same number of rate fractions."
-            )
         for setting in self.settings:
             if setting.get_periods() != self.inlet_stream.get_periods():
                 raise InvalidEcalcModelException(
                     "Pump rate fractions must be defined for the same periods as the inlet stream."
                 )
 
-    def get_number_of_streams(self) -> int:
-        return len(self.settings[0].rate_fractions)
-
 
 @value_object
 class PumpIndividualStreamDistributionConfig:
-    inlet_streams: list[TimeSeriesLiquidStream]
+    inlet_streams: dict[ProcessPipelineId, TimeSeriesLiquidStream]
 
     def __post_init__(self) -> None:
         if not self.inlet_streams:
             raise InvalidEcalcModelException("Pump individual stream distribution must have at least one inlet stream.")
-        periods = self.inlet_streams[0].get_periods()
-        if any(inlet_stream.get_periods() != periods for inlet_stream in self.inlet_streams):
+        periods = next(iter(self.inlet_streams.values())).get_periods()
+        if any(inlet_stream.get_periods() != periods for inlet_stream in self.inlet_streams.values()):
             raise InvalidEcalcModelException("Pump inlet streams must be defined for the same periods.")
-
-    def get_number_of_streams(self) -> int:
-        return len(self.inlet_streams)
 
 
 type PumpStreamDistributionConfig = PumpCommonStreamDistributionConfig | PumpIndividualStreamDistributionConfig
@@ -201,12 +193,7 @@ class PumpSimulation(Entity[PumpSimulationId]):
         all_problems = [problem for problems in pump_problems.values() for problem in problems]
         require_unique((problem.get_id() for problem in all_problems), f"{subject} pump problem ids")
 
-        number_of_streams = stream_distribution.get_number_of_streams()
-        if number_of_streams != len(pump_pipeline_ids):
-            raise InvalidEcalcModelException(
-                f"{subject} has {len(pump_pipeline_ids)} pump pipelines, but its stream distribution has "
-                f"{number_of_streams} streams. Specify one stream per pump pipeline."
-            )
+        PumpSimulation._validate_one_stream_per_pump_pipeline(subject, stream_distribution, pump_pipeline_ids)
 
         for problem in all_problems:
             require_periods(
@@ -221,19 +208,40 @@ class PumpSimulation(Entity[PumpSimulationId]):
                     if overflow.from_id not in pump_pipeline_ids or overflow.to_id not in pump_pipeline_ids:
                         raise InvalidEcalcModelException(f"{subject} overflow must refer to its own pump pipelines.")
 
-        for problems, may_run in zip(
-            pump_problems.values(), PumpSimulation._may_run(stream_distribution, pump_pipeline_ids), strict=True
-        ):
+        may_run = PumpSimulation._may_run(stream_distribution, pump_pipeline_ids)
+        for pump_pipeline_id, problems in pump_problems.items():
             for problem in problems:
                 outlet_pressure = problem.get_constraint().outlet_pressure
                 for period, value, running in zip(
-                    process_periods, outlet_pressure.get_masked_values(), may_run, strict=True
+                    process_periods, outlet_pressure.get_masked_values(), may_run[pump_pipeline_id], strict=True
                 ):
                     if running and not value > 0:
                         raise InvalidEcalcModelException(
                             f"{subject} outlet pressure [bara] must be greater than 0 when the pump runs, got {value} "
                             f"in {period} for '{outlet_pressure.get_original_expression()}'."
                         )
+
+    @staticmethod
+    def _validate_one_stream_per_pump_pipeline(
+        subject: str,
+        stream_distribution: PumpStreamDistributionConfig,
+        pump_pipeline_ids: Sequence[ProcessPipelineId],
+    ) -> None:
+        match stream_distribution:
+            case PumpCommonStreamDistributionConfig():
+                for setting in stream_distribution.settings:
+                    if set(setting.rate_fractions) != set(pump_pipeline_ids):
+                        raise InvalidEcalcModelException(
+                            f"{subject} must have one rate fraction for each of its pump pipelines in every common "
+                            "stream setting."
+                        )
+            case PumpIndividualStreamDistributionConfig():
+                if set(stream_distribution.inlet_streams) != set(pump_pipeline_ids):
+                    raise InvalidEcalcModelException(
+                        f"{subject} must have one inlet stream for each of its pump pipelines."
+                    )
+            case _:
+                assert_never(stream_distribution)
 
     @staticmethod
     def _validate_process_configurations(
@@ -256,7 +264,7 @@ class PumpSimulation(Entity[PumpSimulationId]):
             case PumpCommonStreamDistributionConfig():
                 return [stream_distribution.inlet_stream]
             case PumpIndividualStreamDistributionConfig():
-                return list(stream_distribution.inlet_streams)
+                return list(stream_distribution.inlet_streams.values())
             case _:
                 assert_never(stream_distribution)
 
@@ -264,30 +272,32 @@ class PumpSimulation(Entity[PumpSimulationId]):
     def _may_run(
         stream_distribution: PumpStreamDistributionConfig,
         pump_pipeline_ids: Sequence[ProcessPipelineId],
-    ) -> list[list[bool]]:
+    ) -> dict[ProcessPipelineId, list[bool]]:
         match stream_distribution:
             case PumpIndividualStreamDistributionConfig():
-                return [
-                    [rate > 0 for rate in inlet_stream.volumetric_rate_m3_per_day.get_stream_day_values()]
-                    for inlet_stream in stream_distribution.inlet_streams
-                ]
+                return {
+                    pump_pipeline_id: [
+                        rate > 0 for rate in inlet_stream.volumetric_rate_m3_per_day.get_stream_day_values()
+                    ]
+                    for pump_pipeline_id, inlet_stream in stream_distribution.inlet_streams.items()
+                }
             case PumpCommonStreamDistributionConfig():
                 inlet_rates = stream_distribution.inlet_stream.volumetric_rate_m3_per_day.get_stream_day_values()
                 overflow_targets = {
                     overflow.to_id for setting in stream_distribution.settings for overflow in setting.overflow
                 }
                 fraction_values = [setting.get_rate_fraction_values() for setting in stream_distribution.settings]
-                return [
-                    [
+                return {
+                    pump_pipeline_id: [
                         inlet_rate > 0
                         and (
                             pump_pipeline_id in overflow_targets
-                            or any(fractions[index][period] > 0 for fractions in fraction_values)
+                            or any(fractions[pump_pipeline_id][period] > 0 for fractions in fraction_values)
                         )
                         for period, inlet_rate in enumerate(inlet_rates)
                     ]
-                    for index, pump_pipeline_id in enumerate(pump_pipeline_ids)
-                ]
+                    for pump_pipeline_id in pump_pipeline_ids
+                }
             case _:
                 assert_never(stream_distribution)
 

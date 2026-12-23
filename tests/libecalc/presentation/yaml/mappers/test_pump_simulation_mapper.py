@@ -233,8 +233,8 @@ def test_maps_pump_simulation(model_factory):
     assert isinstance(stream_distribution, PumpCommonStreamDistributionConfig)
     assert stream_distribution.inlet_stream.volumetric_rate_m3_per_day.get_stream_day_values() == [12000.0, 12000.0]
     assert [setting.get_rate_fraction_values() for setting in stream_distribution.settings] == [
-        [[1.0, 1.0], [0.0, 0.0]],
-        [[0.5, 0.5], [0.5, 0.5]],
+        {line_a.get_id(): [1.0, 1.0], line_b.get_id(): [0.0, 0.0]},
+        {line_a.get_id(): [0.5, 0.5], line_b.get_id(): [0.5, 0.5]},
     ]
 
     pressure_dropper = line_b.get_process_units()[1]
@@ -246,23 +246,34 @@ def test_maps_pump_simulation(model_factory):
     ]
 
 
+def test_maps_rate_fractions_to_their_own_pipeline_when_targets_are_in_another_order(model_factory):
+    model_data = _model_data()
+    [yaml_simulation] = model_data["PUMP_SIMULATIONS"]
+    yaml_simulation["TARGETS"] = [LINE_B, LINE_A]
+    yaml_simulation["STREAM_DISTRIBUTION"]["SETTINGS"] = [{"RATE_FRACTIONS": {LINE_A: 1, LINE_B: 0}}]
+
+    (line_b, line_a), [simulation] = model_factory(model_data).get_pump_simulations()
+
+    [setting] = simulation.get_stream_distribution().settings
+    assert setting.get_rate_fraction_values() == {line_a.get_id(): [1.0, 1.0], line_b.get_id(): [0.0, 0.0]}
+
+
 def test_maps_individual_streams(model_factory):
     model_data = _model_data()
+    model_data["PUMP_SIMULATIONS"][0]["TARGETS"] = [LINE_B, LINE_A]
     model_data["PUMP_SIMULATIONS"][0]["STREAM_DISTRIBUTION"] = {
         "METHOD": "INDIVIDUAL_STREAMS",
-        "INLET_STREAMS": {LINE_B: _dump(_stream(rate=200)), LINE_A: _dump(_stream(rate=100))},
+        "INLET_STREAMS": {LINE_A: _dump(_stream(rate=100)), LINE_B: _dump(_stream(rate=200))},
     }
 
-    _, [simulation] = model_factory(model_data).get_pump_simulations()
+    (line_b, line_a), [simulation] = model_factory(model_data).get_pump_simulations()
 
     stream_distribution = simulation.get_stream_distribution()
     assert isinstance(stream_distribution, PumpIndividualStreamDistributionConfig)
-    assert [
-        stream.volumetric_rate_m3_per_day.get_stream_day_values() for stream in stream_distribution.inlet_streams
-    ] == [
-        [100.0, 100.0],
-        [200.0, 200.0],
-    ]
+    assert {
+        pump_pipeline_id: stream.volumetric_rate_m3_per_day.get_stream_day_values()
+        for pump_pipeline_id, stream in stream_distribution.inlet_streams.items()
+    } == {line_a.get_id(): [100.0, 100.0], line_b.get_id(): [200.0, 200.0]}
 
 
 def test_inline_pump_model(model_factory):

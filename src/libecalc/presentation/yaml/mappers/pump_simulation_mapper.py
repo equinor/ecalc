@@ -97,6 +97,7 @@ class PumpSimulationMapper:
         self._validate_constraint_targets(yaml_pump_simulation)
 
         pump_pipelines: list[PumpPipeline] = []
+        pump_pipeline_id_by_target: dict[InstanceReference, ProcessPipelineId] = {}
         pump_problems: dict[ProcessPipelineId, list[PumpProblem]] = {}
         process_configurations: dict[ProcessPipelineId, PumpProcessConfigurations] = {}
         for target in yaml_pump_simulation.targets:
@@ -106,13 +107,16 @@ class PumpSimulationMapper:
             problems = self._map_pump_problems(pump_pipeline, controls)
             validate_pump_problems(pump_pipeline, problems)
             pump_pipelines.append(pump_pipeline)
+            pump_pipeline_id_by_target[target] = pump_pipeline.get_id()
             pump_problems[pump_pipeline.get_id()] = problems
             if configurations:
                 process_configurations[pump_pipeline.get_id()] = configurations
 
         return pump_pipelines, PumpSimulation(
             name=yaml_pump_simulation.name,
-            stream_distribution=self._map_stream_distribution(yaml_pump_simulation),
+            stream_distribution=self._map_stream_distribution(
+                yaml_pump_simulation.stream_distribution, pump_pipeline_id_by_target
+            ),
             pump_problems=pump_problems,
             process_periods=self._expression_evaluator.get_periods().periods,
             process_configurations=process_configurations,
@@ -313,18 +317,21 @@ class PumpSimulationMapper:
             for control in controls
         ]
 
-    def _map_stream_distribution(self, yaml_pump_simulation: YamlPumpSimulation) -> PumpStreamDistributionConfig:
-        yaml_stream_distribution = yaml_pump_simulation.stream_distribution
+    def _map_stream_distribution(
+        self,
+        yaml_stream_distribution: YamlPumpCommonStreamDistribution | YamlPumpIndividualStreamDistribution,
+        pump_pipeline_id_by_target: Mapping[InstanceReference, ProcessPipelineId],
+    ) -> PumpStreamDistributionConfig:
         match yaml_stream_distribution:
             case YamlPumpCommonStreamDistribution():
                 return PumpCommonStreamDistributionConfig(
                     inlet_stream=self._map_liquid_stream(yaml_stream_distribution.inlet_stream),
                     settings=[
                         PumpCommonStreamSettings(
-                            rate_fractions=[
-                                self._map_expression(setting.rate_fractions[target])
-                                for target in yaml_pump_simulation.targets
-                            ],
+                            rate_fractions={
+                                pump_pipeline_id: self._map_expression(setting.rate_fractions[target])
+                                for target, pump_pipeline_id in pump_pipeline_id_by_target.items()
+                            },
                             overflow=[],
                         )
                         for setting in yaml_stream_distribution.settings
@@ -332,10 +339,10 @@ class PumpSimulationMapper:
                 )
             case YamlPumpIndividualStreamDistribution():
                 return PumpIndividualStreamDistributionConfig(
-                    inlet_streams=[
-                        self._map_liquid_stream(yaml_stream_distribution.inlet_streams[target])
-                        for target in yaml_pump_simulation.targets
-                    ]
+                    inlet_streams={
+                        pump_pipeline_id: self._map_liquid_stream(yaml_stream_distribution.inlet_streams[target])
+                        for target, pump_pipeline_id in pump_pipeline_id_by_target.items()
+                    }
                 )
             case _:
                 assert_never(yaml_stream_distribution)

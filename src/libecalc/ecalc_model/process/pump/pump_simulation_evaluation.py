@@ -109,9 +109,7 @@ def evaluate_pump_simulation(
     pipelines = _get_pump_pipelines(pump_simulation, pump_pipelines)
     _reject_pump_in_several_pipelines(pump_simulation, pipelines)
     runtimes = [_PumpPipelineRuntime.build(pump_simulation, pipeline) for pipeline in pipelines]
-    inlet = _read_stream_distribution(
-        pump_simulation.get_stream_distribution(), pump_simulation.get_pump_pipeline_ids()
-    )
+    inlet = _read_stream_distribution(pump_simulation.get_stream_distribution())
 
     return PumpSimulationResult(
         pump_simulation_id=pump_simulation.get_id(),
@@ -283,9 +281,7 @@ class _IndividualInlets:
         ]
 
 
-def _read_stream_distribution(
-    stream_distribution: PumpStreamDistributionConfig, pump_pipeline_ids: Sequence[ProcessPipelineId]
-) -> _CommonInlet | _IndividualInlets:
+def _read_stream_distribution(stream_distribution: PumpStreamDistributionConfig) -> _CommonInlet | _IndividualInlets:
     match stream_distribution:
         case PumpCommonStreamDistributionConfig():
             return _CommonInlet(
@@ -293,7 +289,7 @@ def _read_stream_distribution(
                 rate_fractions_by_setting=[
                     {
                         pipeline_id: rate_fraction.get_masked_items()
-                        for pipeline_id, rate_fraction in zip(pump_pipeline_ids, setting.rate_fractions, strict=True)
+                        for pipeline_id, rate_fraction in setting.rate_fractions.items()
                     }
                     for setting in stream_distribution.settings
                 ],
@@ -302,9 +298,7 @@ def _read_stream_distribution(
             return _IndividualInlets(
                 inlet_streams={
                     pipeline_id: _LiquidStreamValues.read(inlet_stream)
-                    for pipeline_id, inlet_stream in zip(
-                        pump_pipeline_ids, stream_distribution.inlet_streams, strict=True
-                    )
+                    for pipeline_id, inlet_stream in stream_distribution.inlet_streams.items()
                 }
             )
         case _:
