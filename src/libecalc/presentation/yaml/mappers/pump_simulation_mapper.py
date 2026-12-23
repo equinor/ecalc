@@ -332,7 +332,6 @@ class PumpSimulationMapper:
                                 pump_pipeline_id: self._map_expression(setting.rate_fractions[target])
                                 for target, pump_pipeline_id in pump_pipeline_id_by_target.items()
                             },
-                            overflow=[],
                         )
                         for setting in yaml_stream_distribution.settings
                     ],

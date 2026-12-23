@@ -25,7 +25,6 @@ from libecalc.expression.expression import ExpressionType
 from libecalc.presentation.yaml.domain.time_series_expression import TimeSeriesExpression
 from libecalc.process.process_pipeline.process_pipeline import ProcessPipelineId
 from libecalc.process.process_pipeline.process_unit import ProcessUnitId
-from libecalc.process.stream_distribution.common_stream_distribution import Overflow
 from libecalc.testing.pump_test_data import DENSITY_KG_PER_M3
 from tests.libecalc.ecalc_model.pump_units import PumpUnits, create_pump_problem, create_pump_units
 
@@ -70,7 +69,6 @@ def make_simulation(periods, expression_factory, liquid_stream_factory):
         pipelines_with_problems: Sequence[PipelineWithProblems],
         rate_fractions: Sequence[ExpressionType],
         process_configurations: ProcessConfigurations | None = None,
-        overflow: Sequence[Overflow] = (),
         number_of_settings: int = 1,
     ) -> PumpSimulation:
         return PumpSimulation(
@@ -87,7 +85,6 @@ def make_simulation(periods, expression_factory, liquid_stream_factory):
                                 pipelines_with_problems, rate_fractions, strict=True
                             )
                         },
-                        overflow=list(overflow),
                     )
                     for _ in range(number_of_settings)
                 ],
@@ -156,22 +153,6 @@ def test_rejects_a_pump_pipeline_that_is_not_given(
         match=f"Pump simulation 'injection' refers to pump pipelines that are not given: {pump_pipeline.get_id()}",
     ):
         evaluate_pump_simulation(simulation, [])
-
-
-def test_rejects_overflow(pump_chart, pump_unit_factory, make_pipeline_with_problems, make_simulation):
-    pipelines_with_problems = []
-    for name in ("A", "B"):
-        pump = create_pump_units(pump_unit_factory(pump_chart=pump_chart), has_choke=True)
-        pipelines_with_problems.append(make_pipeline_with_problems(name, pump.get_process_units(), [pump]))
-    (pipeline_a, _), (pipeline_b, _) = pipelines_with_problems
-    simulation = make_simulation(
-        pipelines_with_problems,
-        rate_fractions=[1.0, 0.0],
-        overflow=[Overflow(from_id=pipeline_a.get_id(), to_id=pipeline_b.get_id())],
-    )
-
-    with pytest.raises(ProgrammingError, match="Pump simulation 'injection' has overflow .* which is not supported"):
-        evaluate_pump_simulation(simulation, [pipeline_a, pipeline_b])
 
 
 def test_rejects_the_same_pump_in_two_pipelines(
