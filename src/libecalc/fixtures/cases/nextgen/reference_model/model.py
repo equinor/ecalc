@@ -2,6 +2,7 @@ import re
 from pathlib import Path
 
 from libecalc.ecalc_model.timeline_event import TimelineEventType
+from libecalc.ecalc_model.timeline_phase import TimelinePhaseType
 from libecalc.expression import Expression
 from libecalc.presentation.yaml.yaml_types.components.yaml_asset import YamlNextgenAsset
 from libecalc.presentation.yaml.yaml_types.energy.yaml_energy_network import (
@@ -26,12 +27,13 @@ from libecalc.testing.process_builders import (
     YamlDefinitionsBuilder,
     YamlTimelineBuilder,
     YamlTimelineEventBuilder,
+    YamlTimelinePhaseBuilder,
 )
 from libecalc.testing.yaml_builder import YamlAssetBuilder, YamlTimeSeriesBuilder
 
 from .blocks import _LISTS, Contribution, compose
 from .electrical_power_supply import MAIN_BUS, WIND_POWER_VARIABLE, electrical_power_supply
-from .gas_export import GAS_EXPORT_RATE, gas_export
+from .gas_export import GAS_EXPORT_RATE, ExportPhases, gas_export
 from .gas_turbine_curves import UPGRADED_TURBINE_PERFORMANCE_CURVE, gas_turbine_curves
 from .other_consumers import FIREWATER_CONDITION_VARIABLE, FLARE_RATE_VARIABLE, electrical_consumers, fuel_consumers
 from .sampled_compressors import SAMPLED_COMPRESSOR_RATE, sampled_compressors
@@ -47,6 +49,9 @@ NEW_WELLS_TIE_IN_EVENT = "new_wells_tie_in"
 GENSET_A_UPGRADE_EVENT = "genset_a_upgrade"
 EXPORT_TURBINE_UPGRADE_EVENT = "export_turbine_upgrade"
 PUMP_REBUNDLE_EVENT = "injection_pump_rebundle"
+HIGH_GAS_RATE_PHASE = "high_gas_rate"
+LOW_GAS_RATE_PHASE = "low_gas_rate"
+HIGH_GAS_RATE_LIMIT = 3000000
 
 FUEL_GAS = "fuel_gas"
 DIESEL = "diesel"
@@ -143,6 +148,24 @@ def _timeline():
             .with_description("Generator set genset_a gets a new generator model.")
             .validate(),
         )
+        .with_phase(
+            HIGH_GAS_RATE_PHASE,
+            YamlTimelinePhaseBuilder()
+            .with_title("High gas rate")
+            .with_type(TimelinePhaseType.PRODUCTION)
+            .with_when(f"SIM;GAS_PROD >= {HIGH_GAS_RATE_LIMIT}")
+            .with_description("Gas production is high enough to need all export trains.")
+            .validate(),
+        )
+        .with_phase(
+            LOW_GAS_RATE_PHASE,
+            YamlTimelinePhaseBuilder()
+            .with_title("Low gas rate")
+            .with_type(TimelinePhaseType.PRODUCTION)
+            .with_when(f"SIM;GAS_PROD < {HIGH_GAS_RATE_LIMIT}")
+            .with_description("Gas production is low, and export_train_4 is shut down.")
+            .validate(),
+        )
         .validate()
     )
 
@@ -205,6 +228,7 @@ def _gas_export() -> Contribution:
         fuel=FUEL_GAS,
         turbine_changes=_export_turbine_changes(),
         compressor_rebundle_event=NEW_WELLS_TIE_IN_EVENT,
+        phases=ExportPhases(all_trains=HIGH_GAS_RATE_PHASE, last_train_shut_down=LOW_GAS_RATE_PHASE),
     )
 
 

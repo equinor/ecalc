@@ -65,8 +65,10 @@ The model contains:
   `export_train_1` to upgraded compressor models, a pump rebundle (2026) that gives `injection_pump_1` a more efficient
   pump model, an export turbine upgrade (2028) that changes the turbine model of `export_turbine_1`, and a generator
   upgrade (2030) that changes the generator model of `genset_a`, given inline.
-- One `PROCESS_SIMULATIONS` entry that distributes a common inlet stream between the export trains, with constraints for each
-  train.
+- Two `TIMELINE` phases, `high_gas_rate` and `low_gas_rate`, with a `WHEN` expression on the gas production.
+- One `PROCESS_SIMULATIONS` entry with constraints for each train and two `SCENARIOS`. In the `high_gas_rate` phase a
+  common inlet stream is distributed between all the export trains. In the `low_gas_rate` phase `export_train_4` is
+  `INACTIVE`, and the stream is distributed between the other trains.
 - Two pumps defined in `PUMPS`, each on its own shaft in `SHAFTS`, run in `PUMP_PIPELINES` with a pump model from
   `DEFINITIONS.PUMP_MODELS`, and one `PUMP_SIMULATIONS` entry that distributes a common liquid inlet stream between the
   pump pipelines.

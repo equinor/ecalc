@@ -40,7 +40,9 @@ _STEPS = [
     (
         "Upgrades over time",
         "Finally, add a timeline of events. Each event changes the model from a given date: here a pump "
-        "upgrade, new compressor charts and a tie-in. Items with new changes are shown below in full.",
+        "upgrade, new compressor charts and a tie-in. Phases follow a condition instead of a date: the export "
+        "simulation gets `SCENARIOS`, and export_train_4 is shut down when the gas production is low. Items with "
+        "new changes are shown below in full.",
     ),
 ]
 
