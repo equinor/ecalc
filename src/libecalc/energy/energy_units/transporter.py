@@ -1,9 +1,10 @@
 import abc
 
 from libecalc.energy import ElectricalPower, Energy, EnergyUnit, EnergyUnitId, MechanicalPower
-from libecalc.energy.energy_failure import EnergyFailure, capacity_failures, check_capacity
+from libecalc.energy.energy_failure import EnergyFailure
 from libecalc.energy.errors import InvalidEfficiencyError
 from libecalc.energy.ids import EnergyConnectionId
+from libecalc.energy.operating_limits import OperatingLimits
 
 
 class Transporter(EnergyUnit, abc.ABC):
@@ -24,16 +25,17 @@ class Transporter(EnergyUnit, abc.ABC):
         super().__init__(name, energy_unit_id)
         self._output_energy = output_energy
         self._input_connection_id = input_connection_id
-        self._capacity = check_capacity(name, capacity, output_energy)
+        self._operating_limits = OperatingLimits.from_energy(capacity=capacity)
 
     def get_output_energy(self) -> Energy:
         return self._output_energy
 
     def get_capacity(self) -> Energy | None:
-        return self._capacity
+        capacity = self._operating_limits.capacity
+        return capacity.energy if capacity is not None else None
 
     def get_failures(self) -> list[EnergyFailure]:
-        return capacity_failures(self._output_energy, self._capacity)
+        return self._operating_limits.failures_for(self._output_energy)
 
     @classmethod
     @abc.abstractmethod
