@@ -1,5 +1,26 @@
 # Changelog
 
+## [15.18.0](https://github.com/equinor/ecalc/compare/v15.17.0...v15.18.0) (2026-12-23)
+
+
+### Features
+
+* add INACTIVE to pump common stream settings ([#2040](https://github.com/equinor/ecalc/issues/2040)) ([854880c](https://github.com/equinor/ecalc/commit/854880c833f6fdcd60e0ed34b465dff52d68b54c))
+* allow compressors on different shafts in one pipeline ([#2027](https://github.com/equinor/ecalc/issues/2027)) ([9b65e61](https://github.com/equinor/ecalc/commit/9b65e61ed54b122faddbc0b1125878778e859910))
+
+
+### Miscellaneous Chores
+
+* **deps:** bump googleapis/release-please-action from 5.0.1 to 5.0.2 ([#2028](https://github.com/equinor/ecalc/issues/2028)) ([822b176](https://github.com/equinor/ecalc/commit/822b176817979f933b3bdf728b3be44e89e4d76a))
+* **deps:** bump googleapis/release-please-action from 5.0.2 to 5.0.3 ([#2036](https://github.com/equinor/ecalc/issues/2036)) ([ee0a468](https://github.com/equinor/ecalc/commit/ee0a46860207fa3342b599fb23c5617ff707eb4f))
+
+
+### Code Refactoring
+
+* domain errors ([f21b5c6](https://github.com/equinor/ecalc/commit/f21b5c6250aecd2474d8ac6e0e5a4da769b13076))
+* key pump stream distribution by pump pipeline ([#2038](https://github.com/equinor/ecalc/issues/2038)) ([d774515](https://github.com/equinor/ecalc/commit/d7745157806f1bc30e956199c155774a435547ce))
+* remove pump overflow and redundant pump tests ([#2039](https://github.com/equinor/ecalc/issues/2039)) ([d92f014](https://github.com/equinor/ecalc/commit/d92f01406a029e4cbedf9ffb7754faf66cb72ccd))
+
 ## [15.17.0](https://github.com/equinor/ecalc/compare/v15.16.0...v15.17.0) (2026-12-21)
 
 
