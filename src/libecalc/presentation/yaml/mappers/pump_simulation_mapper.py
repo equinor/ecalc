@@ -322,6 +322,14 @@ class PumpSimulationMapper:
         yaml_stream_distribution: YamlPumpCommonStreamDistribution | YamlPumpIndividualStreamDistribution,
         pump_pipeline_id_by_target: Mapping[InstanceReference, ProcessPipelineId],
     ) -> PumpStreamDistributionConfig:
+        def get_pump_pipeline_id(target: InstanceReference) -> ProcessPipelineId:
+            if target not in pump_pipeline_id_by_target:
+                raise EcalcValidationException(
+                    f"STREAM_DISTRIBUTION has '{target}', which is not one of the TARGETS: "
+                    f"{', '.join(pump_pipeline_id_by_target)}."
+                )
+            return pump_pipeline_id_by_target[target]
+
         match yaml_stream_distribution:
             case YamlPumpCommonStreamDistribution():
                 return PumpCommonStreamDistributionConfig(
@@ -329,9 +337,10 @@ class PumpSimulationMapper:
                     settings=[
                         PumpCommonStreamSettings(
                             rate_fractions={
-                                pump_pipeline_id: self._map_expression(setting.rate_fractions[target])
-                                for target, pump_pipeline_id in pump_pipeline_id_by_target.items()
+                                get_pump_pipeline_id(target): self._map_expression(rate_fraction)
+                                for target, rate_fraction in setting.rate_fractions.items()
                             },
+                            inactive=[get_pump_pipeline_id(target) for target in setting.inactive or []],
                         )
                         for setting in yaml_stream_distribution.settings
                     ],
@@ -339,8 +348,8 @@ class PumpSimulationMapper:
             case YamlPumpIndividualStreamDistribution():
                 return PumpIndividualStreamDistributionConfig(
                     inlet_streams={
-                        pump_pipeline_id: self._map_liquid_stream(yaml_stream_distribution.inlet_streams[target])
-                        for target, pump_pipeline_id in pump_pipeline_id_by_target.items()
+                        get_pump_pipeline_id(target): self._map_liquid_stream(inlet_stream)
+                        for target, inlet_stream in yaml_stream_distribution.inlet_streams.items()
                     }
                 )
             case _:

@@ -42,11 +42,3 @@ class MissingStreamDistributionException(InvalidStreamDistributionException):
 
     def __init__(self):
         super().__init__(reason="At least one stream distribution is needed.")
-
-
-class StreamDistributionItemMismatchException(InvalidStreamDistributionException):
-    """Raised when a stream distribution does not have exactly one stream per item."""
-
-    def __init__(self, stream_distribution_index: int):
-        self.stream_distribution_index = stream_distribution_index
-        super().__init__(reason=f"Stream distribution {stream_distribution_index} must have one stream per item.")

@@ -2917,7 +2917,7 @@
                     "type": "string"
                 },
                 "SETTINGS": {
-                    "description": "Ordered settings. The first setting where every pump is within its chart is used.",
+                    "description": "Ordered settings. The first setting where every active pump is within its chart and meets its OUTLET_PRESSURE is used, else the last one.",
                     "items": {
                         "$ref": "#/$defs/YamlPumpCommonStreamSetting"
                     },
@@ -2936,6 +2936,22 @@
         "YamlPumpCommonStreamSetting": {
             "additionalProperties": false,
             "properties": {
+                "INACTIVE": {
+                    "anyOf": [
+                        {
+                            "items": {
+                                "$ref": "#/$defs/InstanceReference"
+                            },
+                            "type": "array"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "default": null,
+                    "description": "Targets that are off under this setting. They get no stream and are not simulated. Each target in TARGETS is either in RATE_FRACTIONS or in INACTIVE.",
+                    "title": "INACTIVE"
+                },
                 "RATE_FRACTIONS": {
                     "additionalProperties": {
                         "anyOf": [
@@ -2950,7 +2966,7 @@
                             }
                         ]
                     },
-                    "description": "Fraction of the inlet stream rate to each target. Key is the pump pipeline name in TARGETS.",
+                    "description": "Fraction of the inlet stream rate to each active target. Key is the pump pipeline name in TARGETS.",
                     "propertyNames": {
                         "$ref": "#/$defs/InstanceReference"
                     },

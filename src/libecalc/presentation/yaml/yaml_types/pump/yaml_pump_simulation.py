@@ -1,12 +1,11 @@
 import enum
 from typing import Annotated, Literal
 
-from pydantic import ConfigDict, Field, model_validator
+from pydantic import ConfigDict, Field
 
 from libecalc.presentation.yaml.yaml_types import YamlBase
 from libecalc.presentation.yaml.yaml_types.components.yaml_expression_type import YamlExpressionType
 from libecalc.presentation.yaml.yaml_types.process.yaml_process_references import InstanceReference
-from libecalc.presentation.yaml.yaml_types.process.yaml_stream_distribution import validate_keys_match_targets
 from libecalc.presentation.yaml.yaml_types.pump.yaml_liquid_stream import YamlLiquidInletStream
 from libecalc.presentation.yaml.yaml_types.yaml_pump import PumpReference
 
@@ -18,9 +17,18 @@ class YamlPumpCommonStreamSetting(YamlBase):
         dict[InstanceReference, YamlExpressionType],
         Field(
             title="RATE_FRACTIONS",
-            description="Fraction of the inlet stream rate to each target. Key is the pump pipeline name in TARGETS.",
+            description="Fraction of the inlet stream rate to each active target. Key is the pump pipeline name in "
+            "TARGETS.",
         ),
     ]
+    inactive: Annotated[
+        list[InstanceReference] | None,
+        Field(
+            title="INACTIVE",
+            description="Targets that are off under this setting. They get no stream and are not simulated. "
+            "Each target in TARGETS is either in RATE_FRACTIONS or in INACTIVE.",
+        ),
+    ] = None
 
 
 class YamlPumpCommonStreamDistribution(YamlBase):
@@ -35,7 +43,8 @@ class YamlPumpCommonStreamDistribution(YamlBase):
         list[YamlPumpCommonStreamSetting],
         Field(
             title="SETTINGS",
-            description="Ordered settings. The first setting where every pump is within its chart is used.",
+            description="Ordered settings. The first setting where every active pump is within its chart and meets its "
+            "OUTLET_PRESSURE is used, else the last one.",
         ),
     ]
 
@@ -109,22 +118,3 @@ class YamlPumpSimulation(YamlBase):
         dict[InstanceReference, list[YamlPumpConstraint]],
         Field(title="CONSTRAINTS", description="Constraints per target. Key is the pump pipeline name."),
     ]
-
-    @model_validator(mode="after")
-    def validate_stream_distribution(self):
-        match self.stream_distribution:
-            case YamlPumpCommonStreamDistribution():
-                for setting_number, setting in enumerate(self.stream_distribution.settings, start=1):
-                    validate_keys_match_targets(
-                        keys=setting.rate_fractions,
-                        targets=self.targets,
-                        subject=f"RATE_FRACTIONS in common stream setting {setting_number}",
-                    )
-            case YamlPumpIndividualStreamDistribution():
-                validate_keys_match_targets(
-                    keys=self.stream_distribution.inlet_streams,
-                    targets=self.targets,
-                    subject="INLET_STREAMS",
-                )
-
-        return self

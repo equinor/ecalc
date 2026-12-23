@@ -69,7 +69,8 @@ The model contains:
   train.
 - Two pumps defined in `PUMPS`, each on its own shaft in `SHAFTS`, run in `PUMP_PIPELINES` with a pump model from
   `DEFINITIONS.PUMP_MODELS`, and one `PUMP_SIMULATIONS` entry that distributes a common liquid inlet stream between the
-  pump pipelines.
+  pump pipelines. Its first setting has the second pump pipeline `INACTIVE`, so one pump runs alone when it can take the
+  whole rate.
 - An `ENERGY_NETWORK` with fuel gas, diesel and electrical sources, an electrical bus that has all suppliers of
   electricity (offshore wind with a time series `CAPACITY` and power from shore, each through an `ELECTRICAL_CABLE`,
   and three generator sets: one with a `POWER_TO_FUEL` curve from `DEFINITIONS.PERFORMANCE_CURVES`, one
